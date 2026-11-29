@@ -262,143 +262,111 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className={`h-screen overflow-hidden flex bg-paper text-ink relative ${
-        isAtelier ? "flex-col md:flex-row atelier-canvas-bg" : "flex-col"
+      className={`h-screen overflow-hidden flex flex-col bg-paper text-ink relative ${
+        isAtelier ? "atelier-canvas-bg" : ""
       }`}
     >
-      {/* OBSIDIAN STUDIO (Atelier) — Desktop Left Architectural Command Rail */}
+      {/* ATELIER PAPER — Bespoke Floating Editorial Strip (Light, Airy, Numbered Index) */}
       {isAtelier && (
-        <aside className="hidden md:flex w-[244px] shrink-0 flex-col bg-paper-elevated/90 backdrop-blur-xl border-r border-rule z-30">
-          {/* Brand + Studio Tag */}
-          <div className="px-4 pt-4 pb-3 flex items-center justify-between border-b border-rule">
-            <Link href="/" className="flex items-center gap-2.5 group">
-              <span className="w-7 h-7 rounded-lg bg-vermilion/15 border border-vermilion/40 text-vermilion flex items-center justify-center text-xs font-mono font-bold shadow-[0_0_16px_rgba(56,189,248,0.18)]">
-                C
-              </span>
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-semibold tracking-tight text-ink">Cue</span>
-                <span className="px-1.5 py-0.5 rounded bg-vermilion-soft text-vermilion text-[9px] font-mono uppercase tracking-widest">
-                  Studio
+        <header className="sticky top-0 z-30 px-4 sm:px-8 pt-3 pb-2 flex items-center justify-between gap-3">
+          {/* Left: Tactile Store Stamp & History Trigger */}
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-paper-elevated/95 border border-rule shadow-slip backdrop-blur-md">
+              <Link href="/" className="inline-flex items-center gap-2 shrink-0 group">
+                <span className="w-5 h-5 rounded-full bg-vermilion text-white flex items-center justify-center text-[10px] font-mono font-bold">
+                  C
                 </span>
-              </div>
-            </Link>
-            <button
-              type="button"
-              onClick={() => setRegisterOpen(true)}
-              className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-subtle border border-transparent hover:border-rule transition-colors"
-              title="Store Settings & UI Experience"
-              aria-label="Open settings"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-            </button>
-          </div>
+                <span className="text-xs font-semibold tracking-tight text-ink">{store.name}</span>
+              </Link>
+              <span className="h-3 w-px bg-rule hidden sm:inline" />
+              <span
+                className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-sage"
+                title={isLiveBackend ? "Live Cloud Store" : "Local Mode"}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${isLiveBackend ? "bg-sage animate-pulse" : "bg-ochre"}`} />
+                {isLiveBackend ? "Live" : isDemoMode ? "Demo" : "Local"}
+              </span>
+            </div>
 
-          {/* Session Date Selector */}
-          <div className="px-3 pt-3">
             <button
               type="button"
               onClick={() => setHistoryOpen(true)}
-              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs bg-paper-subtle/70 border border-rule hover:border-vermilion/40 transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-paper-elevated/85 border border-rule hover:border-vermilion/40 text-ink-secondary hover:text-ink shadow-slip transition-all"
               title="Open 30-day ledger history"
             >
-              <span className="inline-flex items-center gap-2 min-w-0">
-                <CalendarDays className="w-3.5 h-3.5 text-vermilion shrink-0" />
-                <span className="font-medium text-ink truncate">{activeConversation.label}</span>
-              </span>
-              <span className="font-mono text-[10px] text-ink-muted shrink-0">
-                {activeConversation.date.slice(5)}
-              </span>
+              <CalendarDays className="w-3.5 h-3.5 text-vermilion" />
+              <span className="font-medium text-ink">{activeConversation.label}</span>
+              <span className="font-mono text-[10px] text-ink-muted">{activeConversation.date.slice(5)}</span>
             </button>
           </div>
 
-          {/* Vertical Studio Navigation */}
-          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-            <p className="px-2.5 pb-1.5 text-[9px] font-mono uppercase tracking-[0.16em] text-ink-faint">
-              Workspace
-            </p>
+          {/* Center: Floating Numbered Editorial Index */}
+          <nav className="hidden md:flex items-center gap-0.5 p-1 rounded-full bg-paper-subtle/85 border border-rule shadow-slip backdrop-blur-md">
             {NAV_TABS.map((tab, idx) => {
               const active = pathname === tab.href;
-              const Icon = tab.icon;
               return (
                 <Link
                   key={tab.href}
                   href={tab.href}
                   onClick={() => prepareTabDirection(idx)}
-                  className={`relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all duration-200 ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all duration-200 ${
                     active
-                      ? "bg-vermilion-soft/90 text-ink border border-vermilion/30 shadow-sm"
-                      : "text-ink-secondary hover:text-ink hover:bg-paper-subtle/60 border border-transparent"
+                      ? "bg-paper-elevated text-ink shadow-sm border border-rule-strong"
+                      : "text-ink-secondary hover:text-ink border border-transparent"
                   }`}
                 >
-                  {active && (
-                    <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-vermilion" />
-                  )}
-                  <Icon className={`w-4 h-4 shrink-0 ${active ? "text-vermilion" : "text-ink-muted"}`} />
+                  <span className={`font-mono text-[9px] ${active ? "text-vermilion font-bold" : "text-ink-faint"}`}>
+                    0{idx + 1}
+                  </span>
                   <span>{tab.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          {/* Bottom Today's Pulse Card & Store Footer */}
-          <div className="p-3 space-y-2.5 border-t border-rule">
+          {/* Right: Live Today Ticker & Settings */}
+          <div className="flex items-center gap-2">
             {(isOffline || offlineQueue.length > 0) && (
               <button
                 type="button"
                 onClick={() => setRegisterOpen(true)}
-                className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-medium bg-ochre-soft text-ochre border border-ochre/25"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium bg-ochre-soft text-ochre border border-ochre/25"
               >
-                <span className="inline-flex items-center gap-1.5">
-                  <WifiOff className="w-3 h-3" />
-                  Offline Queue
-                </span>
-                <span className="font-mono">{offlineQueue.length}</span>
+                <WifiOff className="w-3 h-3" />
+                <span>{offlineQueue.length}</span>
               </button>
             )}
-
             <Link
               href="/sales"
-              className="block p-3 rounded-xl bg-paper-subtle/70 border border-rule hover:border-vermilion/30 transition-colors space-y-2"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-paper-elevated/95 border border-rule hover:border-vermilion/40 shadow-slip transition-colors"
+              title="View Sales Ledger"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                  Today&apos;s Pulse
-                </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono text-sage">
-                  <span className={`w-1.5 h-1.5 rounded-full ${isLiveBackend ? "bg-sage animate-pulse" : "bg-ochre"}`} />
-                  {isLiveBackend ? "Live" : isDemoMode ? "Demo" : "Local"}
-                </span>
-              </div>
-              <p className="text-lg font-mono font-semibold tabular-nums text-ink">
+              <span className="hidden lg:inline text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                Today
+              </span>
+              <span className="font-mono tabular-nums font-semibold text-ink">
                 {formatINR(todayStats.salesTotal)}
-              </p>
-              <div className="flex items-center justify-between text-[10px] font-mono text-ink-muted pt-1.5 border-t border-rule">
-                <span className="text-sage">Cash {formatINR(todayStats.cashTotal)}</span>
-                <span className="text-ochre">Due {formatINR(todayStats.udhaarTotal)}</span>
-              </div>
+              </span>
             </Link>
-
             <button
               type="button"
               onClick={() => setRegisterOpen(true)}
-              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs bg-paper border border-rule hover:border-rule-strong transition-colors"
+              className="w-8 h-8 rounded-full flex items-center justify-center bg-paper-elevated/95 border border-rule hover:border-ink text-ink-secondary hover:text-ink shadow-slip transition-colors"
+              title="Store Settings & UI Experience"
+              aria-label="Open settings"
             >
-              <span className="inline-flex items-center gap-2 min-w-0">
-                <Store className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                <span className="font-medium text-ink truncate">{store.name}</span>
-              </span>
-              <span className="text-[10px] font-mono text-vermilion uppercase">{tierLabel}</span>
+              <SlidersHorizontal className="w-3.5 h-3.5" />
             </button>
           </div>
-        </aside>
+        </header>
       )}
 
       {/* Main Column Wrapper */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 relative">
-      {/* Precision Institutional Top Bar (Always in Classic, Mobile-only in Atelier) */}
+      {/* Precision Institutional Top Bar (Classic Mode Only) */}
       <header
         className={`sticky top-0 z-30 h-14 px-4 sm:px-8 items-center justify-between gap-4 bg-paper-elevated/95 backdrop-blur-md border-b border-rule ${
-          isAtelier ? "flex md:hidden" : "flex"
+          isAtelier ? "hidden" : "flex"
         }`}
       >
         {/* Left: Monogram + Business + Active Day */}
@@ -833,11 +801,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       },
                       {
                         id: "atelier",
-                        name: "Obsidian Studio",
-                        subtitle: "Spatial rail · Minimal dark",
-                        swatchBg: "bg-[#090C12] border-[#2E3A54]",
-                        swatchBar: "bg-[#111622]",
-                        swatchAccent: "bg-[#38BDF8]",
+                        name: "Atelier Paper",
+                        subtitle: "Warm linen · Split desk",
+                        swatchBg: "bg-[#F4F1EA] border-[#DDD6C8]",
+                        swatchBar: "bg-[#FCFBF7]",
+                        swatchAccent: "bg-[#C2410C]",
                       },
                     ] as {
                       id: UIThemeMode;
