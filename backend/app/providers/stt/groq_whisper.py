@@ -1,3 +1,4 @@
+import re
 import httpx
 
 from app.core.config import get_settings
@@ -74,6 +75,34 @@ class GroqWhisperProvider(STTProvider):
 
         payload = resp.json()
         text = (payload.get("text") or "").strip()
+
+        # Whisper shares acoustic space between Hindi and Urdu; when auto-detect picks Urdu/Arabic script
+        # in Hinglish mode, re-run with language='hi' so romanize_devanagari_to_hinglish outputs clean Hinglish.
+        if lang_mode == "hinglish" and text and re.search(r"[\u0600-\u06FF]", text):
+            hi_data = {
+                "model": settings.GROQ_WHISPER_MODEL,
+                "response_format": "verbose_json",
+                "prompt": _PROMPTS_BY_LANG["hi"],
+                "temperature": "0",
+                "language": "hi",
+            }
+            hi_files = {
+                "file": (filename or "recording.webm", audio_bytes, content_type or "audio/webm"),
+            }
+            async with httpx.AsyncClient(timeout=25.0) as client:
+                hi_resp = await client.post(
+                    "https://api.groq.com/openai/v1/audio/transcriptions",
+                    headers=headers,
+                    files=hi_files,
+                    data=hi_data,
+                )
+            if hi_resp.status_code == 200:
+                hi_payload = hi_resp.json()
+                hi_text = (hi_payload.get("text") or "").strip()
+                if hi_text:
+                    payload = hi_payload
+                    text = hi_text
+
         if lang_mode == "hinglish" and text:
             text = romanize_devanagari_to_hinglish(text)
         segments = payload.get("segments") or []
