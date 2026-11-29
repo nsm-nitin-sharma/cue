@@ -769,12 +769,12 @@ export function LivingAcousticOrb() {
         )}
       </div>
 
-      {/* Institutional Status & Clean Keyboard Hints */}
-      <div className="mt-3 flex flex-col items-center gap-1.5">
+      {/* Enterprise Status & Interactive Keycap Command Strip */}
+      <div className="mt-3 flex flex-col items-center gap-2">
         <div className="flex items-center gap-2">
           <StatusPill tone={phaseTone} dot={voicePhase === "listening" || isProcessing || handsFreeEnabled}>
             {isRecording
-              ? "Tap orb to send · Esc to cancel"
+              ? "Listening — speak now"
               : isProcessing
                 ? "Processing..."
                 : handsFreeEnabled
@@ -786,9 +786,67 @@ export function LivingAcousticOrb() {
           {micError && <span className="text-[11px] text-crimson">{micError}</span>}
         </div>
 
-        <p className="hidden sm:block text-[11px] font-mono text-ink-muted">
-          Space · Speak &nbsp;·&nbsp; / · Type &nbsp;·&nbsp; &ldquo;Hey Cue&rdquo; · Hands-Free
-        </p>
+        <div className="hidden sm:inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-paper-elevated/85 border border-rule shadow-slip backdrop-blur-sm text-[11px] text-ink-secondary">
+          <button
+            type="button"
+            onClick={() => (isRecording ? stopRecording() : startRecording())}
+            className="inline-flex items-center gap-1.5 hover:text-ink transition-colors"
+          >
+            <kbd className="px-1.5 py-0.5 rounded-[5px] bg-paper border border-rule-strong shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold text-ink">
+              Space
+            </kbd>
+            <span>{isRecording ? "Send" : "Speak"}</span>
+          </button>
+
+          <span className="w-px h-3 bg-rule" aria-hidden="true" />
+
+          {isRecording ? (
+            <button
+              type="button"
+              onClick={cancelRecording}
+              className="inline-flex items-center gap-1.5 hover:text-crimson transition-colors"
+            >
+              <kbd className="px-1.5 py-0.5 rounded-[5px] bg-paper border border-rule-strong shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold text-ink">
+                Esc
+              </kbd>
+              <span>Cancel</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowTypeBar((v) => !v)}
+                className="inline-flex items-center gap-1.5 hover:text-ink transition-colors"
+              >
+                <kbd className="px-1.5 py-0.5 rounded-[5px] bg-paper border border-rule-strong shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold text-ink">
+                  /
+                </kbd>
+                <span>Type</span>
+              </button>
+
+              <span className="w-px h-3 bg-rule" aria-hidden="true" />
+
+              <button
+                type="button"
+                onClick={toggleHandsFree}
+                className="inline-flex items-center gap-1.5 hover:text-ink transition-colors"
+                title="Wake words: Hey Cue, OK Cue, Listen Cue, Suno Cue"
+              >
+                <kbd
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold transition-colors ${
+                    handsFreeEnabled
+                      ? "bg-sage-soft border-sage/35 text-sage"
+                      : "bg-paper border-rule-strong text-ink"
+                  }`}
+                >
+                  {handsFreeEnabled && <span className="w-1.5 h-1.5 rounded-full bg-sage animate-pulse" />}
+                  Hey Cue
+                </kbd>
+                <span>Hands-Free</span>
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
