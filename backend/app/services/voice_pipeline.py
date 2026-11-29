@@ -141,11 +141,25 @@ class VoicePipelineService:
         validate_audio_upload(audio_bytes, content_type)
         selected_lang = language if language in {"hinglish", "hi", "en"} else "hinglish"
         stt = get_stt_provider()
+        vocab_hints: list[str] = []
+        try:
+            prods_stt, _, custs_stt = self._load_catalog(business_id)
+            brand_roots: list[str] = []
+            for p in prods_stt:
+                first_w = str(p.get("name") or "").split()[:2]
+                if first_w:
+                    brand_roots.append(" ".join(first_w))
+            cust_names = [str(c.get("name") or "").strip() for c in custs_stt if c.get("name")]
+            vocab_hints = brand_roots[:10] + cust_names[:8]
+        except Exception:
+            vocab_hints = []
+
         stt_res = await stt.transcribe(
             audio_bytes,
             filename=filename,
             content_type=content_type or "audio/webm",
             language_hint=selected_lang,
+            vocab_hints=vocab_hints or None,
         )
         if stt_res.is_unclear or not stt_res.text:
             retry_msg = await localize_reply_async(

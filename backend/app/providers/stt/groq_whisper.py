@@ -12,9 +12,10 @@ _PROMPTS_BY_LANG: dict[str, str] = {
         "Terms: pieces, packets, kg, 70 gram, 250 gram, 500 gram, 750ml, litre, box, cash, online, GPay, Google Pay, PhonePe, Paytm, credit, 5000 each, 10000, sold, received, damaged, expired, returned."
     ),
     "hi": (
-        "भारतीय किराना दुकान की बातचीत शुद्ध हिंदी (देवनागरी) में। "
-        "प्रोडक्ट्स: पेप्सी, कोका-कोला, मैगी मसाला 70 ग्राम, ढाई सौ ग्राम (250g), पांच सौ ग्राम (500g), चीनी, टाटा नमक, अमूल दूध, नेस्कैफे गोल्ड, सर्फ एक्सेल। "
-        "शब्द: दो पैकेट, एक पीस, किलो, सत्तर ग्राम, ढाई सौ ग्राम, पांच सौ ग्राम, पांच हजार, पांच-पांच हजार, दस हजार, लीटर, पेटी, कैश, ऑनलाइन, उधार, बिका, आया, खराब, एक्सपायर, वापस कर गया, 1 किलो के रुपये दिए और 1 किलो उधार।"
+        "किराना और दुकान का रोज़ का हिसाब, खर्चा, बिजली का बिल, किराया, नया प्रोडक्ट, सेल और उधार खाता। "
+        "किस-किस का उधार पेंडिंग है? आज कितनी सेल हुई? परसों कितनी सेल हुई थी? "
+        "एक पैकेट मैगी मसाला बिक गई, दो पीस कोक कैश में बेची, 1 किलो चीनी उधार, 10 रुपये वाली मैगी, "
+        "कस्टमर वापस कर गया, दोनों का उधार वापस कर दिया, ऑनलाइन यूपीआई, जीपे, खर्चा, डैमेज, एक्सपायर।"
     ),
     "hinglish": (
         "Maggie Masala 70 gram, 250 gram, 500 gram packet, Coca-Cola 750ml, Pepsi, Chini kg, "
@@ -28,6 +29,34 @@ _PROMPTS_BY_LANG: dict[str, str] = {
 }
 
 
+def build_whisper_prompt(prompt_key: str, vocab_hints: list[str] | None = None) -> str:
+    """
+    Balances general business/expense/query phrases with concise store names (capped at ~120 chars)
+    so Whisper recognizes catalog items & customers without tunnel-visioning on unrelated speech.
+    """
+    base = _PROMPTS_BY_LANG.get(prompt_key, _PROMPTS_BY_LANG["hi"])
+    if not vocab_hints:
+        return base
+    seen: set[str] = set()
+    compact: list[str] = []
+    total_len = 0
+    for raw in vocab_hints:
+        item = " ".join(str(raw or "").split()).strip()
+        if not item:
+            continue
+        key = item.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        if total_len + len(item) + 2 > 120:
+            break
+        compact.append(item)
+        total_len += len(item) + 2
+    if not compact:
+        return base
+    return f"{base} Store names: {', '.join(compact)}."
+
+
 class GroqWhisperProvider(STTProvider):
     """Zero-PC-load free cloud STT powered by Groq Whisper Large v3."""
 
@@ -37,6 +66,7 @@ class GroqWhisperProvider(STTProvider):
         filename: str = "audio.webm",
         content_type: str = "audio/webm",
         language_hint: str = "hinglish",
+        vocab_hints: list[str] | None = None,
     ) -> STTResult:
         settings = get_settings()
         if not settings.GROQ_API_KEY:
@@ -57,7 +87,7 @@ class GroqWhisperProvider(STTProvider):
         data = {
             "model": settings.GROQ_WHISPER_MODEL,
             "response_format": "verbose_json",
-            "prompt": _PROMPTS_BY_LANG[prompt_key],
+            "prompt": build_whisper_prompt(prompt_key, vocab_hints),
             "temperature": "0",
             "language": whisper_lang,
         }

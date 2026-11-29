@@ -1805,3 +1805,15 @@ async def test_voice_pipeline_price_variant_and_same_price_disambiguation():
     assert res_done is not None and res_done.status == "executed"
     assert recorded[-1]["product_id"] == "m_atta_10"
     assert recorded[-1]["quantity"] == 2.0
+
+
+def test_whisper_prompt_balances_general_terms_and_bounded_store_hints():
+    from app.providers.stt.groq_whisper import build_whisper_prompt
+
+    many_items = [f"ProductVariant{i}" for i in range(40)] + ["ProductVariant0", "Rahul", "Gita"]
+    prompt = build_whisper_prompt("hi", many_items)
+    assert "बिजली का बिल" in prompt and "उधार पेंडिंग" in prompt and "मैगी" in prompt
+    assert "Store names:" in prompt
+    tail = prompt.split("Store names:", 1)[1]
+    assert len(tail) <= 130  # bounded so catalog never crowds out non-inventory speech
+    assert tail.count("ProductVariant0") == 1

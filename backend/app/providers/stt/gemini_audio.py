@@ -15,6 +15,7 @@ class GeminiAudioSTTProvider(STTProvider):
         filename: str = "audio.webm",
         content_type: str = "audio/webm",
         language_hint: str = "hinglish",
+        vocab_hints: list[str] | None = None,
     ) -> STTResult:
         settings = get_settings()
         if not settings.GEMINI_API_KEY:

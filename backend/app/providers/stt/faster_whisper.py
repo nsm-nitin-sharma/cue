@@ -15,6 +15,7 @@ class FasterWhisperProvider(STTProvider):
         filename: str = "audio.webm",
         content_type: str = "audio/webm",
         language_hint: str = "hinglish",
+        vocab_hints: list[str] | None = None,
     ) -> STTResult:
         try:
             from faster_whisper import WhisperModel  # type: ignore
@@ -58,6 +59,7 @@ class IndicConformerProvider(STTProvider):
         filename: str = "audio.webm",
         content_type: str = "audio/webm",
         language_hint: str = "hinglish",
+        vocab_hints: list[str] | None = None,
     ) -> STTResult:
         raise AudioValidationError(
             "AI4Bharat IndicConformer adapter is configured as an evaluation plugin. "
