@@ -21,6 +21,7 @@ import {
   deleteAccountRemote,
   fetchWorkspaceBootstrap,
   recordCustomerPaymentRemote,
+  recordSupplierPaymentRemote,
   reverseOperationRemote,
   sendTextCommandRemote,
   sendVoiceAudioTurn,
@@ -39,6 +40,7 @@ import type {
   Expense,
   InventoryMovement,
   LanguageMode,
+  MascotVariant,
   NewProductDraft,
   PendingConfirmation,
   Product,
@@ -84,6 +86,8 @@ interface CueWorkspaceContextValue {
   updateStoreProfile: (patch: Partial<StoreProfile>) => void;
   language: LanguageMode;
   setLanguage: (lang: LanguageMode) => void;
+  mascot: MascotVariant;
+  setMascot: (variant: MascotVariant) => void;
   ttsEnabled: boolean;
   setTtsEnabled: (enabled: boolean) => void;
   isOffline: boolean;
@@ -95,6 +99,7 @@ interface CueWorkspaceContextValue {
   products: Product[];
   movements: InventoryMovement[];
   customers: Customer[];
+  suppliers: Customer[];
   sales: Sale[];
   expenses: Expense[];
   customerPayments: CustomerPayment[];
@@ -131,6 +136,7 @@ interface CueWorkspaceContextValue {
   updateExpense: (expenseId: string, patch: Partial<Omit<Expense, "id" | "operationId" | "createdAt" | "status">>) => Promise<void>;
   updateCustomer: (customerId: string, patch: Partial<Pick<Customer, "name" | "phone" | "areaNote">>) => Promise<void>;
   recordManualCustomerPayment: (customerId: string, amount: number, method: "cash" | "upi" | "bank") => void;
+  recordManualSupplierPayment: (supplierId: string, amount: number, method: "cash" | "upi" | "bank") => void;
   todayStats: {
     salesTotal: number;
     cashTotal: number;
@@ -138,6 +144,7 @@ interface CueWorkspaceContextValue {
     expensesTotal: number;
     movementsCount: number;
     outstandingTotal: number;
+    supplierPayableTotal: number;
     lowStockProducts: Product[];
   };
 }
@@ -362,6 +369,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
   });
 
   const [language, setLanguage] = useState<LanguageMode>("hinglish");
+  const [mascot, setMascotState] = useState<MascotVariant>("fox");
   const [ttsEnabled, setTtsEnabled] = useState<boolean>(true);
   const [isOffline, setIsOffline] = useState<boolean>(false);
   const [voicePhase, setVoicePhase] = useState<VoicePhase>("idle");
@@ -369,6 +377,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
 
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [suppliers, setSuppliers] = useState<Customer[]>([]);
   const [movements, setMovements] = useState<InventoryMovement[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -404,6 +413,28 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     listOfflineCommands().then(setOfflineQueue);
+    try {
+      const savedMascot = window.localStorage.getItem("cue.mascotVariant");
+      if (
+        savedMascot === "fox" ||
+        savedMascot === "owl" ||
+        savedMascot === "axolotl" ||
+        savedMascot === "classic"
+      ) {
+        setMascotState(savedMascot);
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }, []);
+
+  const setMascot = useCallback((variant: MascotVariant) => {
+    setMascotState(variant);
+    try {
+      window.localStorage.setItem("cue.mascotVariant", variant);
+    } catch {
+      // Ignore storage access restrictions
+    }
   }, []);
 
   const refreshLiveWorkspace = useCallback(async () => {
@@ -463,15 +494,26 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
         })
       );
       const rawCusts = (boot.customers as Record<string, unknown>[]) ?? [];
-      setCustomers(
-        rawCusts.map((c) => ({
+      const mappedCusts: Customer[] = [];
+      const mappedSups: Customer[] = [];
+      for (const c of rawCusts) {
+        const rawNote = String(c.area_note ?? "");
+        const isSup = rawNote.toUpperCase().includes("[SUPPLIER]");
+        const item: Customer = {
           id: String(c.id),
           name: String(c.name),
           phone: String(c.phone ?? ""),
-          areaNote: String(c.area_note ?? ""),
+          areaNote: isSup ? rawNote.replace(/\[SUPPLIER\]/gi, "").trim() : rawNote,
           outstandingBalance: Number(c.outstanding_balance ?? 0),
-        }))
-      );
+        };
+        if (isSup) {
+          mappedSups.push(item);
+        } else {
+          mappedCusts.push(item);
+        }
+      }
+      setCustomers(mappedCusts);
+      setSuppliers(mappedSups);
       const rawMovs = (boot.movements as Record<string, unknown>[]) ?? [];
       setMovements(
         rawMovs.map((m) => {
@@ -562,33 +604,41 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
       const rawConvs = (boot.conversations as Record<string, unknown>[]) ?? [];
       const rawMsgs = (boot.messages as Record<string, unknown>[]) ?? [];
       if (rawConvs.length > 0) {
-        setConversations(
-          rawConvs.map((conv) => {
-            const cDate = String(conv.conversation_date);
-            const entries: ChatEntry[] = rawMsgs
-              .filter((m) => String(m.conversation_date) === cDate)
-              .map((m) => {
-                const ui = (m.ui_payload as VoiceTurnResult | null) ?? null;
-                return {
-                  id: String(m.id),
-                  role: (m.role as "user" | "assistant") ?? "assistant",
-                  content: String(m.content),
-                  timestamp: formatTimeIST(String(m.created_at)),
-                  language: (m.language as LanguageMode) ?? "hinglish",
-                  operationId: m.linked_operation_id ? String(m.linked_operation_id) : undefined,
-                  receipt: ui?.receipts?.[0],
-                  receipts: ui?.receipts,
-                  clarification: ui?.clarification ?? undefined,
-                };
-              });
-            return {
-              date: cDate,
-              label: formatDayBadge(cDate, todayYmd),
-              summary: String(conv.daily_summary ?? "Daily ledger chat"),
-              entries,
-            };
-          })
-        );
+        const mappedConvs = rawConvs.map((conv) => {
+          const cDate = String(conv.conversation_date);
+          const entries: ChatEntry[] = rawMsgs
+            .filter((m) => String(m.conversation_date) === cDate)
+            .map((m) => {
+              const ui = (m.ui_payload as VoiceTurnResult | null) ?? null;
+              return {
+                id: String(m.id),
+                role: (m.role as "user" | "assistant") ?? "assistant",
+                content: String(m.content),
+                timestamp: formatTimeIST(String(m.created_at)),
+                language: (m.language as LanguageMode) ?? "hinglish",
+                operationId: m.linked_operation_id ? String(m.linked_operation_id) : undefined,
+                receipt: ui?.receipts?.[0],
+                receipts: ui?.receipts,
+                clarification: ui?.clarification ?? undefined,
+              };
+            });
+          return {
+            date: cDate,
+            label: formatDayBadge(cDate, todayYmd),
+            summary: String(conv.daily_summary ?? "Daily ledger chat"),
+            entries,
+          };
+        });
+        if (!mappedConvs.some((c) => c.date === todayYmd)) {
+          mappedConvs.unshift({
+            date: todayYmd,
+            label: "Today",
+            summary: "Ready for voice or text commands",
+            entries: [],
+          });
+        }
+        mappedConvs.sort((a, b) => b.date.localeCompare(a.date));
+        setConversations(mappedConvs);
       } else {
         setConversations([
           {
@@ -1377,6 +1427,21 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
             const msg = res.reversed
               ? `Operation reverse ho gaya (${res.summary}) aur immutable audit log mein mark kar diya gaya.`
               : `Operation reverse kar diya gaya.`;
+            setConversations((prev) =>
+              prev.map((c) => ({
+                ...c,
+                entries: c.entries.map((e) => ({
+                  ...e,
+                  receipt:
+                    e.receipt?.operationId === operationId
+                      ? { ...e.receipt, status: "undone", reversible: false }
+                      : e.receipt,
+                  receipts: e.receipts?.map((r) =>
+                    r.operationId === operationId ? { ...r, status: "undone", reversible: false } : r
+                  ),
+                })),
+              }))
+            );
             appendEntriesToDate(todayYmd, [
               {
                 id: `undo-${Date.now()}`,
@@ -1397,32 +1462,52 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
           });
         return;
       }
-      const mov = movements.find((m) => m.operationId === operationId);
+      const matchingMovs = movements.filter(
+        (m) => m.operationId === operationId && m.movementType !== "reversal"
+      );
+      const linkedSale = sales.find((s) => s.operationId === operationId);
       const nowIso = new Date().toISOString();
-      if (mov) {
+      if (matchingMovs.length > 0) {
+        const deltaByProd = new Map<string, number>();
+        for (const m of matchingMovs) {
+          deltaByProd.set(m.productId, (deltaByProd.get(m.productId) ?? 0) + m.quantityDelta);
+        }
         setProducts((prev) =>
-          prev.map((p) =>
-            p.id === mov.productId ? { ...p, stock: Math.max(0, p.stock - mov.quantityDelta) } : p
-          )
+          prev.map((p) => {
+            const d = deltaByProd.get(p.id);
+            return d !== undefined ? { ...p, stock: Math.max(0, p.stock - d) } : p;
+          })
         );
         setMovements((prev) => [
-          {
-            id: `rev-${Date.now()}`,
+          ...matchingMovs.map((mov, idx) => ({
+            id: `rev-${Date.now()}-${idx}`,
             productId: mov.productId,
             productName: mov.productName,
-            movementType: "reversal",
+            movementType: "reversal" as const,
             quantityDelta: -mov.quantityDelta,
             unit: mov.unit,
+            referenceType: "reversal",
+            referenceId: mov.id,
             transactionDate: todayYmd,
             notes: `Reversal of ${operationId.slice(0, 6)}`,
             operationId: `rev-${operationId}`,
             createdAt: nowIso,
-          },
+          })),
           ...prev,
         ]);
+      } else if (linkedSale && linkedSale.items.length > 0) {
+        const restoreByProd = new Map<string, number>();
+        for (const it of linkedSale.items) {
+          restoreByProd.set(it.productId, (restoreByProd.get(it.productId) ?? 0) + it.quantity);
+        }
+        setProducts((prev) =>
+          prev.map((p) => {
+            const q = restoreByProd.get(p.id);
+            return q !== undefined ? { ...p, stock: p.stock + q } : p;
+          })
+        );
       }
 
-      const linkedSale = sales.find((s) => s.operationId === operationId);
       if (linkedSale) {
         setSales((prev) =>
           prev.map((s) => (s.operationId === operationId ? { ...s, status: "voided" } : s))
@@ -2763,6 +2848,72 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
     [appendEntriesToDate, customers, isLiveBackend, isOffline, language, refreshLiveWorkspace, todayYmd]
   );
 
+  const recordManualSupplierPayment = useCallback(
+    (supplierId: string, amount: number, method: "cash" | "upi" | "bank") => {
+      const methodLabel = method === "upi" ? "Online" : method === "bank" ? "Bank" : "Cash";
+      if (isLiveBackend && !isOffline) {
+        recordSupplierPaymentRemote({
+          customer_id: supplierId,
+          amount,
+          payment_method: method,
+        })
+          .then(async () => {
+            const sup = suppliers.find((s) => s.id === supplierId);
+            if (sup) {
+              appendEntriesToDate(todayYmd, [
+                {
+                  id: `spay-${Date.now()}`,
+                  role: "assistant",
+                  content: `Supplier ${sup.name} ko ${formatINR(amount)} (${methodLabel}) pay kar diya gaya.`,
+                  timestamp: formatTimeIST(new Date().toISOString()),
+                  language,
+                },
+              ]);
+            }
+            await refreshLiveWorkspace();
+          })
+          .catch(() => {
+            setVoicePhase("error");
+            setStatusMessage("Supplier Payment Sync Failed");
+          });
+        return;
+      }
+      const opId = makeOperationId();
+      const sup = suppliers.find((s) => s.id === supplierId);
+      setSuppliers((prev) =>
+        prev.map((s) =>
+          s.id === supplierId ? { ...s, outstandingBalance: Math.max(0, s.outstandingBalance - amount) } : s
+        )
+      );
+      setExpenses((prev) => [
+        {
+          id: `exp-${opId}`,
+          category: "Supplier Payment",
+          description: `Paid supplier ${sup?.name ?? "Supplier"}`,
+          amount,
+          paymentMethod: method,
+          transactionDate: todayYmd,
+          status: "active",
+          operationId: opId,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+      if (sup) {
+        appendEntriesToDate(todayYmd, [
+          {
+            id: `spay-${Date.now()}`,
+            role: "assistant",
+            content: `Supplier ${sup.name} ko ${formatINR(amount)} (${methodLabel}) pay kar diya gaya.`,
+            timestamp: formatTimeIST(new Date().toISOString()),
+            language,
+          },
+        ]);
+      }
+    },
+    [appendEntriesToDate, isLiveBackend, isOffline, language, refreshLiveWorkspace, suppliers, todayYmd]
+  );
+
   const todayStats = useMemo(() => {
     const todaysSales = sales.filter((s) => s.transactionDate === todayYmd && s.status === "active");
     const priorUdhaarCollectedToday = customerPayments
@@ -2779,6 +2930,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
       .reduce((a, e) => a + e.amount, 0);
     const movementsCount = movements.filter((m) => m.transactionDate === todayYmd).length;
     const outstandingTotal = customers.reduce((a, c) => a + c.outstandingBalance, 0);
+    const supplierPayableTotal = suppliers.reduce((a, s) => a + s.outstandingBalance, 0);
     const lowStockProducts = products.filter((p) => p.stock <= p.lowStockThreshold);
 
     return {
@@ -2788,9 +2940,10 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
       expensesTotal,
       movementsCount,
       outstandingTotal,
+      supplierPayableTotal,
       lowStockProducts,
     };
-  }, [customerPayments, customers, expenses, movements, products, sales, todayYmd]);
+  }, [customerPayments, customers, expenses, movements, products, sales, suppliers, todayYmd]);
 
   const submitAudioTurn = useCallback(
     async (audioBlob: Blob, fallbackTranscript?: string) => {
@@ -2841,6 +2994,8 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
         updateStoreProfile,
         language,
         setLanguage,
+        mascot,
+        setMascot,
         ttsEnabled,
         setTtsEnabled,
         isOffline,
@@ -2852,6 +3007,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
         products,
         movements,
         customers,
+        suppliers,
         sales,
         expenses,
         customerPayments,
@@ -2888,6 +3044,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
         updateExpense,
         updateCustomer,
         recordManualCustomerPayment,
+        recordManualSupplierPayment,
         todayStats,
       }}
     >

@@ -7,6 +7,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { LivingAcousticOrb } from "@/features/voice/LivingAcousticOrb";
 import { ReceiptSlipCard } from "@/features/voice/ReceiptSlipCard";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
+import { getTodayIST } from "@/lib/format";
 import { speakReply } from "@/lib/tts";
 
 export default function VoiceDeskPage() {
@@ -49,13 +50,13 @@ export default function VoiceDeskPage() {
     prevCountRef.current = count;
   }, [activeConversation.entries.length, activeDate]);
 
-  const todayDate = conversations[0]?.date;
+  const todayDate = getTodayIST();
   const entries = activeConversation.entries;
 
   return (
     <AppShell>
       <div className="relative flex-1 flex flex-col min-h-0 overflow-hidden">
-        <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 sm:px-8 pt-7 pb-44">
+        <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 sm:px-8 pt-7 pb-60">
           <div className="max-w-2xl mx-auto">
             {activeDate !== todayDate && todayDate && (
               <div className="mb-6 pb-3 border-b border-rule flex items-center justify-between">
@@ -174,7 +175,13 @@ export default function VoiceDeskPage() {
                         ? [entry.receipt]
                         : []
                     ).map((slip) => (
-                      <ReceiptSlipCard key={slip.id} receipt={slip} onUndo={undoReceipt} />
+                      <ReceiptSlipCard
+                        key={slip.id}
+                        receipt={slip}
+                        onUndo={undoReceipt}
+                        storeName={store.name}
+                        storeCity={store.city}
+                      />
                     ))}
                   </div>
                 );

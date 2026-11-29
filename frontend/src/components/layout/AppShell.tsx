@@ -28,6 +28,7 @@ import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import { formatINR } from "@/lib/format";
 import { StatusPill, ConfirmDrawer } from "@/components/ui/LedgerPrimitives";
 import { NewEntityPopup } from "@/features/voice/NewEntityPopup";
+import { CueMascot, MASCOT_CATALOG } from "@/features/voice/CueMascot";
 import type { LanguageMode } from "@/types/cue";
 
 const NAV_TABS = [
@@ -77,6 +78,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     store,
     language,
     setLanguage,
+    mascot,
+    setMascot,
     ttsEnabled,
     setTtsEnabled,
     isOffline,
@@ -691,6 +694,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         {l.label}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                {/* Cue Voice Mascot Switcher */}
+                <div className="p-3 rounded-lg bg-paper border border-rule space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-ink">Cue Mascot</span>
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                      {MASCOT_CATALOG.find((m) => m.id === mascot)?.name ?? "Kiko"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {MASCOT_CATALOG.map((item) => {
+                      const active = mascot === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setMascot(item.id)}
+                          aria-pressed={active}
+                          className={`flex items-center gap-2.5 p-2 rounded-lg border text-left transition-all ${
+                            active
+                              ? "bg-paper-elevated border-ink shadow-slip"
+                              : "bg-paper-subtle/60 border-rule hover:border-rule-strong"
+                          }`}
+                        >
+                          <div className="w-10 h-10 shrink-0 rounded-full overflow-hidden bg-[#0F172A] border border-[#1E293B]">
+                            <CueMascot variant={item.id} mood={active ? "listening" : "idle"} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-ink truncate">{item.name}</p>
+                            <p className="text-[10px] text-ink-muted truncate">{item.tagline}</p>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 

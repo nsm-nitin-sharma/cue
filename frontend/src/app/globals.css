@@ -218,3 +218,248 @@
 .animate-orb-wave {
   animation: orbWavePulse 1.4s ease-in-out infinite;
 }
+
+/* Reversible jiggly & springy large-orb animations */
+@keyframes orbJiggle {
+  0%, 100% {
+    border-radius: 52% 48% 51% 49% / 49% 52% 48% 51%;
+    transform: scale(1) rotate(0deg);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.2), 0 0 0 0 rgba(225, 77, 42, 0.22);
+  }
+  25% {
+    border-radius: 47% 53% 48% 52% / 53% 47% 52% 48%;
+    transform: scale(1.045, 0.975) rotate(-1.5deg);
+  }
+  50% {
+    border-radius: 53% 47% 52% 48% / 47% 53% 48% 52%;
+    transform: scale(0.98, 1.045) rotate(1.5deg);
+    box-shadow: 0 14px 36px rgba(225, 77, 42, 0.24), 0 0 0 14px rgba(225, 77, 42, 0);
+  }
+  75% {
+    border-radius: 48% 52% 47% 53% / 52% 48% 53% 47%;
+    transform: scale(1.03, 0.985) rotate(-1deg);
+  }
+}
+
+@keyframes orbJiggleActive {
+  0%, 100% {
+    border-radius: 54% 46% 52% 48% / 48% 54% 46% 52%;
+    transform: scale(1.05, 1.03) rotate(-1deg);
+  }
+  33% {
+    border-radius: 46% 54% 48% 52% / 54% 46% 52% 48%;
+    transform: scale(1.08, 0.97) rotate(1.8deg);
+  }
+  66% {
+    border-radius: 52% 48% 45% 55% / 46% 53% 47% 54%;
+    transform: scale(0.98, 1.09) rotate(-1.6deg);
+  }
+}
+
+.animate-orb-jiggle {
+  animation: orbJiggle 4.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  will-change: transform, border-radius;
+}
+
+.animate-orb-jiggle-active {
+  animation: orbJiggleActive 2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+  will-change: transform, border-radius;
+}
+
+.orb-spring-transition {
+  transition:
+    transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    border-radius 500ms ease,
+    box-shadow 350ms ease,
+    background-color 300ms ease,
+    border-color 300ms ease;
+}
+
+/* Cue Mascot character animations (monochrome / clean neutral shell) */
+@keyframes cueIdleBob {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2.4px) rotate(1.2deg);
+  }
+}
+
+@keyframes cueListenSway {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(1.5deg);
+  }
+}
+
+@keyframes cueBlink {
+  0%, 44%, 48%, 92%, 96%, 100% {
+    transform: scaleY(1);
+  }
+  46%, 94% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes cueThoughtDot {
+  0%, 100% {
+    transform: translateY(0px) scale(0.9);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-3.5px) scale(1.12);
+    opacity: 1;
+  }
+}
+
+@keyframes cueWaveArc {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+.cue-spring-move {
+  transition: transform 460ms cubic-bezier(0.34, 1.48, 0.64, 1), opacity 260ms ease;
+}
+
+.cue-gaze-move {
+  transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-cue-idle-bob {
+  animation: cueIdleBob 3.4s ease-in-out infinite;
+}
+
+.animate-cue-listen-sway {
+  animation: cueListenSway 1.5s ease-in-out infinite;
+}
+
+.animate-cue-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cueBlink 5.2s ease-in-out infinite;
+}
+
+.animate-cue-thought-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cueThoughtDot 1.3s ease-in-out infinite;
+}
+
+.animate-cue-wave-arc {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cueWaveArc 1.2s ease-in-out infinite;
+}
+
+@keyframes cueBellSwing {
+  0%, 100% {
+    transform: rotate(-10deg);
+  }
+  50% {
+    transform: rotate(10deg);
+  }
+}
+
+.animate-cue-bell {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: cueBellSwing 0.55s ease-in-out infinite;
+}
+
+/* Signature Classic Bunny ("Cue"): gentle ear twitch */
+@keyframes cueBunnyEarTwitch {
+  0%, 72%, 100% { transform: rotate(0deg); }
+  78% { transform: rotate(-9deg); }
+  84% { transform: rotate(3deg); }
+  90% { transform: rotate(-6deg); }
+}
+.animate-cue-ear-twitch {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: cueBunnyEarTwitch 4.2s ease-in-out infinite;
+}
+
+/* Signature Fox ("Kiko"): sneaky side prowl & tail swish */
+@keyframes foxProwlIdle {
+  0%, 100% { transform: translate(-4px, 0px) rotate(-4deg); }
+  50% { transform: translate(4px, -1.5px) rotate(3deg); }
+}
+@keyframes foxTailWag {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(10deg); }
+}
+.animate-fox-prowl {
+  animation: foxProwlIdle 3.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+.animate-fox-tail {
+  transform-box: fill-box;
+  transform-origin: bottom left;
+  animation: foxTailWag 1.4s ease-in-out infinite;
+}
+
+/* Signature Owl ("Ollie"): rhythmic owl neck micro-ticks & wise tilt */
+@keyframes owlPerchIdle {
+  0%, 36%, 100% { transform: rotate(0deg) translateY(0px); }
+  42%, 58% { transform: rotate(-5deg) translateY(-1px); }
+  66%, 82% { transform: rotate(5deg) translateY(-1px); }
+}
+@keyframes owlListenHover {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-2.5px) scale(1.03); }
+}
+.animate-owl-perch {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: owlPerchIdle 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.animate-owl-hover {
+  animation: owlListenHover 1.9s ease-in-out infinite;
+}
+
+/* Signature Axolotl ("Bloop"): underwater float, jelly squish, gill flutter & bubbles */
+@keyframes axolotlFloat {
+  0%, 100% { transform: translate(0px, 0px) rotate(-2deg); }
+  33% { transform: translate(2.5px, -3px) rotate(2deg); }
+  66% { transform: translate(-2.5px, -1.5px) rotate(-1deg); }
+}
+@keyframes axolotlJellyListen {
+  0%, 100% { transform: scale(1, 1) translateY(0px); }
+  35% { transform: scale(1.07, 0.94) translateY(1.5px); }
+  70% { transform: scale(0.95, 1.06) translateY(-3px); }
+}
+@keyframes bloopBubbleRise {
+  0% { transform: translateY(0px) scale(0.75); opacity: 0; }
+  25% { opacity: 0.75; }
+  85% { opacity: 0.55; }
+  100% { transform: translateY(-14px) scale(1.1); opacity: 0; }
+}
+@keyframes bloopGillFlutter {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(6deg); }
+}
+.animate-axolotl-float {
+  animation: axolotlFloat 3.6s ease-in-out infinite;
+}
+.animate-axolotl-jelly {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: axolotlJellyListen 1.25s ease-in-out infinite;
+}
+.animate-bloop-bubble {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bloopBubbleRise 2.4s ease-out infinite;
+}
+.animate-bloop-gill {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bloopGillFlutter 0.75s ease-in-out infinite;
+}

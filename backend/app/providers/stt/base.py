@@ -19,5 +19,6 @@ class STTProvider(ABC):
         filename: str = "audio.webm",
         content_type: str = "audio/webm",
         language_hint: str = "hinglish",
+        vocab_hints: list[str] | None = None,
     ) -> STTResult:
         raise NotImplementedError

@@ -27,7 +27,7 @@ class Settings(BaseSettings):
 
     STT_PROVIDER: str = "groq_whisper"
     GROQ_API_KEY: str = ""
-    GROQ_WHISPER_MODEL: str = "whisper-large-v3-turbo"
+    GROQ_WHISPER_MODEL: str = "whisper-large-v3"
 
     # Optional Local Adapters
     OLLAMA_BASE_URL: str = "http://localhost:11434"

@@ -8,24 +8,57 @@ from app.providers.stt.base import STTProvider, STTResult
 _PROMPTS_BY_LANG: dict[str, str] = {
     "en": (
         "Indian retail and kirana store conversation in English only. "
-        "Products: Pepsi, Coca-Cola, Coke, Maggie Masala, Chini, Tata Salt, Fortune Oil, Amul Milk, Nescafe Gold, Surf Excel. "
-        "Terms: pieces, packets, kg, gram, litre, box, cash, online, GPay, Google Pay, PhonePe, Paytm, credit, sold, received, damaged, expired."
+        "Products: Pepsi, Coca-Cola, Coke, Maggie Masala 70g, Maggie Masala 250g, Maggie Masala 500g, Chini, Tata Salt, Fortune Oil, Amul Milk, Nescafe Gold, Surf Excel. "
+        "Terms: pieces, packets, kg, 70 gram, 250 gram, 500 gram, 750ml, litre, box, cash, online, GPay, Google Pay, PhonePe, Paytm, credit, 5000 each, 10000, sold, received, damaged, expired, returned."
     ),
     "hi": (
-        "भारतीय किराना दुकान की बातचीत शुद्ध हिंदी (देवनागरी) में। "
-        "प्रोडक्ट्स: पेप्सी, कोका-कोला, मैगी मसाला, चीनी, टाटा नमक, अमूल दूध, नेस्कैफे गोल्ड, सर्फ एक्सेल। "
-        "शब्द: पैकेट, पीस, किलो, ग्राम, लीटर, पेटी, कैश, ऑनलाइन, उधार, बिका, आया, खराब, एक्सपायर।"
+        "किराना और दुकान का रोज़ का हिसाब, खर्चा, बिजली का बिल, किराया, नया प्रोडक्ट, सेल और उधार खाता। "
+        "किस-किस का उधार पेंडिंग है? आज कितनी सेल हुई? परसों कितनी सेल हुई थी? "
+        "एक पैकेट मैगी मसाला बिक गई, दो पीस कोक कैश में बेची, 1 किलो चीनी उधार, 10 रुपये वाली मैगी, "
+        "कस्टमर वापस कर गया, दोनों का उधार वापस कर दिया, ऑनलाइन यूपीआई, जीपे, खर्चा, डैमेज, एक्सपायर।"
     ),
     "hinglish": (
-        "Romanized Hinglish kirana conversation written strictly in English Latin letters (a-z), NEVER Devanagari script. "
-        "Examples: 'Aaj chini ki kitni sale hui', '2 Maggie Masala 70 gram bik gayi', 'Nitin ko 500 udhaar diya', "
-        "'GPay se ek Coca-Cola li', 'Cash nahi online hua tha', 'Inventory mein kitna stock hai', 'dahi kilo chini aayi'."
+        "Maggie Masala 70 gram, 250 gram, 500 gram packet, Coca-Cola 750ml, Pepsi, Chini kg, "
+        "Surf Excel, Tata Salt, Fortune Oil, Amul Milk, Nescafe Gold. "
+        "Ek packet Maggie Masala bik gayi, 2 piece Coke cash mein bechi, 1 kg chini udhaar. "
+        "Customer wapas kar gaya, wapas de gaya, refund diya. "
+        "Supplier Sharma ji se 10000 ka maal udhaar aaya, Supplier Rahul aur Gita dono ka udhaar waapas kar diya, chuka diya. "
+        "Nitin ke khata mein 500 rupaye udhaar, 200 cash aur 300 udhaar split payment. "
+        "Online UPI, GPay, PhonePe, Paytm, cash, khata, baki hai, inventory stock."
     ),
 }
 
 
+def build_whisper_prompt(prompt_key: str, vocab_hints: list[str] | None = None) -> str:
+    """
+    Balances general business/expense/query phrases with concise store names (capped at ~120 chars)
+    so Whisper recognizes catalog items & customers without tunnel-visioning on unrelated speech.
+    """
+    base = _PROMPTS_BY_LANG.get(prompt_key, _PROMPTS_BY_LANG["hi"])
+    if not vocab_hints:
+        return base
+    seen: set[str] = set()
+    compact: list[str] = []
+    total_len = 0
+    for raw in vocab_hints:
+        item = " ".join(str(raw or "").split()).strip()
+        if not item:
+            continue
+        key = item.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        if total_len + len(item) + 2 > 120:
+            break
+        compact.append(item)
+        total_len += len(item) + 2
+    if not compact:
+        return base
+    return f"{base} Store names: {', '.join(compact)}."
+
+
 class GroqWhisperProvider(STTProvider):
-    """Zero-PC-load free cloud STT powered by Groq Whisper Large v3 Turbo."""
+    """Zero-PC-load free cloud STT powered by Groq Whisper Large v3."""
 
     async def transcribe(
         self,
@@ -33,6 +66,7 @@ class GroqWhisperProvider(STTProvider):
         filename: str = "audio.webm",
         content_type: str = "audio/webm",
         language_hint: str = "hinglish",
+        vocab_hints: list[str] | None = None,
     ) -> STTResult:
         settings = get_settings()
         if not settings.GROQ_API_KEY:
@@ -46,16 +80,17 @@ class GroqWhisperProvider(STTProvider):
             "file": (filename or "recording.webm", audio_bytes, content_type or "audio/webm"),
         }
         lang_mode = language_hint if language_hint in {"en", "hi", "hinglish"} else "hinglish"
+        # Explicitly pin Whisper's language parameter so it never auto-detects Urdu/Arabic or
+        # forces Hindi speech into English phonetic spellings. Hinglish uses Hindi acoustics + romanization.
+        whisper_lang = "en" if lang_mode == "en" else "hi"
+        prompt_key = "en" if lang_mode == "en" else "hi"
         data = {
             "model": settings.GROQ_WHISPER_MODEL,
             "response_format": "verbose_json",
-            "prompt": _PROMPTS_BY_LANG[lang_mode],
+            "prompt": build_whisper_prompt(prompt_key, vocab_hints),
             "temperature": "0",
+            "language": whisper_lang,
         }
-        if lang_mode == "hi":
-            data["language"] = "hi"
-        elif lang_mode == "en":
-            data["language"] = "en"
 
         async with httpx.AsyncClient(timeout=25.0) as client:
             resp = await client.post(
@@ -70,6 +105,7 @@ class GroqWhisperProvider(STTProvider):
 
         payload = resp.json()
         text = (payload.get("text") or "").strip()
+
         if lang_mode == "hinglish" and text:
             text = romanize_devanagari_to_hinglish(text)
         segments = payload.get("segments") or []
