@@ -17,17 +17,19 @@ _PROMPTS_BY_LANG: dict[str, str] = {
         "शब्द: दो पैकेट, एक पीस, किलो, सत्तर ग्राम, ढाई सौ ग्राम, पांच सौ ग्राम, पांच हजार, पांच-पांच हजार, दस हजार, लीटर, पेटी, कैश, ऑनलाइन, उधार, बिका, आया, खराब, एक्सपायर, वापस कर गया, 1 किलो के रुपये दिए और 1 किलो उधार।"
     ),
     "hinglish": (
-        "Romanized Hinglish kirana conversation written strictly in English Latin letters (a-z), NEVER Devanagari script. "
-        "Examples: 'Aaj chini ki kitni sale hui', '2 packet Maggie Masala 250 gram bik gayi', 'Customer 2 Maggie Masala 250 gram wapas kar gaya', "
-        "'Maggie Masala 500 nahi 250 gram wali thi', '700 rupee nahi 100 rupee', 'dhai sau gram, paanch sau gram, sattar gram, 70g, 250g, 500g', "
-        "'Supplier Sharma ji se 10000 ka maal udhaar aaya', 'Supplier Rahul aur Supplier Gita ko paanch paanch hazaar (5000-5000) ka udhaar diya', 'Gita aur Rahul dono ka udhaar waapas kar diya', "
-        "'Nitin ko 2 kg chini bechi, 1 kg ke rupaye diye aur 1 kg udhaar', 'Sorry usne 3 kg chini li thi, 2 kg ke rupaye de diye aur 1 kg udhaar', 'GPay se ek Coca-Cola li', 'Cash nahi online hua tha'."
+        "Maggie Masala 70 gram, 250 gram, 500 gram packet, Coca-Cola 750ml, Pepsi, Chini kg, "
+        "Surf Excel, Tata Salt, Fortune Oil, Amul Milk, Nescafe Gold. "
+        "Ek packet Maggie Masala bik gayi, 2 piece Coke cash mein bechi, 1 kg chini udhaar. "
+        "Customer wapas kar gaya, wapas de gaya, refund diya. "
+        "Supplier Sharma ji se 10000 ka maal udhaar aaya, Supplier Rahul aur Gita dono ka udhaar waapas kar diya, chuka diya. "
+        "Nitin ke khata mein 500 rupaye udhaar, 200 cash aur 300 udhaar split payment. "
+        "Online UPI, GPay, PhonePe, Paytm, cash, khata, baki hai, inventory stock."
     ),
 }
 
 
 class GroqWhisperProvider(STTProvider):
-    """Zero-PC-load free cloud STT powered by Groq Whisper Large v3 Turbo."""
+    """Zero-PC-load free cloud STT powered by Groq Whisper Large v3."""
 
     async def transcribe(
         self,
