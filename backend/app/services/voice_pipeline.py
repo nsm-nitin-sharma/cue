@@ -1794,44 +1794,74 @@ class VoicePipelineService:
             txn_date_str = txn_date.isoformat()
 
             if op.intent == "query_business":
-                q_price_hint = op.price_hint if op.price_hint is not None else extract_clause_price_hint(op.product_query, raw_transcript)
-                qres = self.queries.answer_query(
-                    business_id=business_id,
-                    topic=op.query_topic,
-                    product_query=op.product_query,
-                    customer_query=op.customer_query,
-                    products=products,
-                    aliases=aliases,
-                    timezone_name=tz_name,
-                    relative_date=op.relative_date,
-                    date_range=op.date_range,
-                    price_hint=q_price_hint,
-                )
-                replies.append(qres["reply"])
-                topic_titles = {
-                    "stock_check": "Stock Query Result",
-                    "expenses_summary": "Expenses Summary",
-                    "daily_summary": "Ledger Summary",
-                    "pending_payments": "Pending Khata Dues",
-                    "customer_balance": "Customer Khata Balance",
-                    "supplier_balance": "Supplier Khata Payables",
-                    "sales_summary": "Sales Summary",
-                }
-                period_sub = qres.get("period_label") or txn_date_str
-                receipts.append(
-                    {
-                        "id": f"slip-{sub_op_id}",
-                        "operationId": sub_op_id,
-                        "kind": "query",
-                        "title": topic_titles.get(op.query_topic or "general", "Ledger Query Result"),
-                        "subtitle": f"{period_sub} · Read-Only",
-                        "transactionDate": txn_date_str,
-                        "amountINR": qres["amount_inr"],
-                        "lines": qres["lines"],
-                        "status": "saved",
+                if (
+                    op.query_topic in {"pending_payments", "customer_balance"}
+                    and re.search(
+                        r"\b(de\s+diya|de\s+diye|receive\s+ho\s+gaya|mil\s+gaya|chuka\s+diya|clear\s+ho\s+gaya|paid)\b",
+                        raw_transcript,
+                        re.IGNORECASE,
+                    )
+                    and not re.search(r"(\?|\b(?:kitna|kitne|kis|kaun|kya|batao|dikhao)\b)", raw_transcript, re.IGNORECASE)
+                ):
+                    rescued_cust = op.customer_query
+                    if not rescued_cust:
+                        t_low = raw_transcript.lower()
+                        hit_c = next(
+                            (
+                                c for c in non_supplier_customers
+                                if c.get("name") and str(c["name"]).lower() in t_low
+                            ),
+                            None,
+                        )
+                        if hit_c:
+                            rescued_cust = str(hit_c["name"])
+                    if rescued_cust:
+                        op = op.model_copy(
+                            update={
+                                "intent": "record_customer_payment",
+                                "customer_query": rescued_cust,
+                                "total_amount": op.total_amount,
+                            }
+                        )
+                if op.intent == "query_business":
+                    q_price_hint = op.price_hint if op.price_hint is not None else extract_clause_price_hint(op.product_query, raw_transcript)
+                    qres = self.queries.answer_query(
+                        business_id=business_id,
+                        topic=op.query_topic,
+                        product_query=op.product_query,
+                        customer_query=op.customer_query,
+                        products=products,
+                        aliases=aliases,
+                        timezone_name=tz_name,
+                        relative_date=op.relative_date,
+                        date_range=op.date_range,
+                        price_hint=q_price_hint,
+                    )
+                    replies.append(qres["reply"])
+                    topic_titles = {
+                        "stock_check": "Stock Query Result",
+                        "expenses_summary": "Expenses Summary",
+                        "daily_summary": "Ledger Summary",
+                        "pending_payments": "Pending Khata Dues",
+                        "customer_balance": "Customer Khata Balance",
+                        "supplier_balance": "Supplier Khata Payables",
+                        "sales_summary": "Sales Summary",
                     }
-                )
-                continue
+                    period_sub = qres.get("period_label") or txn_date_str
+                    receipts.append(
+                        {
+                            "id": f"slip-{sub_op_id}",
+                            "operationId": sub_op_id,
+                            "kind": "query",
+                            "title": topic_titles.get(op.query_topic or "general", "Ledger Query Result"),
+                            "subtitle": f"{period_sub} · Read-Only",
+                            "transactionDate": txn_date_str,
+                            "amountINR": qres["amount_inr"],
+                            "lines": qres["lines"],
+                            "status": "saved",
+                        }
+                    )
+                    continue
 
             if op.intent == "undo_last_operation":
                 target_op = context_state.get("last_operation_id")
@@ -4251,7 +4281,9 @@ class VoicePipelineService:
                     elif op.intent == "record_customer_payment":
                         amt = float(op.total_amount or op.paid_amount or op.unit_price or 0)
                         if amt <= 0 and float(cust.get("outstanding_balance") or 0) > 0.009 and re.search(
-                            r"\b(pura|poora|sab|all|wapas|waapas|chuka|settle|clear|dono|full)\b", raw_transcript, re.IGNORECASE
+                            r"\b(pura|poora|sara|saara|sab|all|jo\s+bhi|jitna|wapas|waapas|chuka|settle|clear|dono|full|de\s+diya|de\s+diye|receive\s+ho\s+gaya|mil\s+gaya|paid)\b",
+                            raw_transcript,
+                            re.IGNORECASE,
                         ):
                             amt = round(float(cust["outstanding_balance"]), 2)
                         if amt <= 0:

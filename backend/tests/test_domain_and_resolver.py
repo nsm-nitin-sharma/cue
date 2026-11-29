@@ -1817,3 +1817,50 @@ def test_whisper_prompt_balances_general_terms_and_bounded_store_hints():
     tail = prompt.split("Store names:", 1)[1]
     assert len(tail) <= 130  # bounded so catalog never crowds out non-inventory speech
     assert tail.count("ProductVariant0") == 1
+
+
+async def test_customer_full_pending_payment_settlement_and_query_guard():
+    from app.services.voice_pipeline import VoicePipelineService
+
+    p1 = deterministic_fallback_parse("Rahul ka jo bhi pending payment tha usne De Diya", "hinglish")
+    assert p1.operations[0].intent == "record_customer_payment" and p1.operations[0].customer_query == "Rahul"
+
+    p2 = deterministic_fallback_parse("Rahul ka sara pending payment receive ho gaya hai", "hinglish")
+    assert p2.operations[0].intent == "record_customer_payment" and p2.operations[0].customer_query == "Rahul"
+
+    pq = deterministic_fallback_parse("kis-kis ka udhaar pending hai?", "hinglish")
+    assert pq.operations[0].intent == "query_business" and pq.operations[0].query_topic == "pending_payments"
+
+    class _DummyDB:
+        pass
+
+    vp = VoicePipelineService(_DummyDB())
+    settled: list[dict] = []
+    vp.tx.record_customer_payment = lambda **kw: (
+        settled.append(kw) or {"after_balance": 0.0}
+    )
+    vp._finalize_turn = lambda *a, **kw: None
+
+    res = await vp._execute_operations_batch(
+        operations=[VoiceOperationItem(intent="query_business", query_topic="pending_payments")],
+        business_id="b1",
+        user_id="u1",
+        conv_id="conv-1",
+        today_str="2026-11-29",
+        tz_name="Asia/Kolkata",
+        operation_id="33333333-3333-3333-3333-333333333331",
+        payload_hash="hash-pay1",
+        raw_transcript="Rahul ka sara pending payment receive ho gaya hai",
+        language="hinglish",
+        stt_provider="groq_whisper",
+        stt_confidence=0.95,
+        products=[],
+        aliases=[],
+        customers=[
+            {"id": "c-rahul", "name": "Rahul", "area_note": "Noida", "outstanding_balance": 94.5},
+            {"id": "s-rahul", "name": "Rahul", "area_note": "[SUPPLIER]", "outstanding_balance": 2900.0},
+        ],
+        context_state={},
+    )
+    assert res.status == "executed"
+    assert len(settled) == 1 and settled[0]["customer_id"] == "c-rahul" and settled[0]["amount"] == 94.5

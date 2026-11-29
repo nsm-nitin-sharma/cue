@@ -106,7 +106,8 @@ QUERY TOPIC RULES (CRITICAL — NEVER MIX TOPICS):
 - Asking about expenses/kharcha/spending ("Is there any expenses till now?", "Is mahine ka total kharcha batao", "Expenses batao") -> `intent: "query_business"`, `query_topic: "expenses_summary"`, set `date_range` when multi-day/past ("this_week", "this_month", "kal", etc.).
 - Asking about stock/inventory quantities ("Hamari inventory mein kitni Coca Cola hain?", "How much Maggi in stock?") -> `intent: "query_business"`, `query_topic: "stock_check"`, `product_query: "<item>"`.
 - Asking about sales/revenue ("Is hafte kitni sale hui?", "Kal kitni Maggi biki thi?", "Aaj kitni sale hui?") -> `intent: "query_business"`, `query_topic: "sales_summary"`, set `date_range` when period specified, and set `product_query: "<item>"` when a specific item is asked.
-- Asking about pending payments / udhaar / customer balance ("Ramesh ka kitna baki hai?", "Pending payments?") -> `intent: "query_business"`, `query_topic: "customer_balance"` or `"pending_payments"`.
+- Asking about pending payments / udhaar / customer balance ("Ramesh ka kitna baki hai?", "Kis-kis ka udhaar pending hai?", "Pending payments?") -> `intent: "query_business"`, `query_topic: "customer_balance"` or `"pending_payments"`.
+- CUSTOMER FULL PAYMENT RECEIVED (CRITICAL — NEVER route to `query_business`!): When the user says "<Name> ka jo bhi pending payment tha usne de diya", "<Name> ka sara pending payment receive ho gaya hai", "<Name> ne poora udhaar chuka diya", or "<Name> ne sab paise de diye", emit `intent: "record_customer_payment"`, `customer_query: "<Name>"`, `total_amount: null` (or the customer's full `due` from `customer_candidates`), `payment_method: "cash"` (or `"upi"` if online/GPay/UPI spoken).
 - Asking about supplier payables ("Suppliers ko kitna dena baki hai?", "Sharma ji supplier ka hisaab") -> `intent: "query_business"`, `query_topic: "supplier_balance"`.
 - Asking about overall day/period summary / profit ("Aaj ka poora hisaab", "Is hafte ka summary") -> `intent: "query_business"`, `query_topic: "daily_summary"`, plus `date_range`.
 """
@@ -235,6 +236,30 @@ def deterministic_fallback_parse(utterance: str, language_hint: str) -> IntentPr
         return IntentProposal(
             detected_language=lang,  # type: ignore[arg-type]
             operations=[VoiceOperationItem(intent="query_business", query_topic="daily_summary", date_range=fallback_range)],
+        )
+
+    # Customer full/partial payment received (MUST run BEFORE pending_payments query check!)
+    if not re.search(r"\b(supplier|suppliers)\b", lower) and re.search(
+        r"\b(de\s+diya|de\s+diye|receive\s+ho\s+gaya|mil\s+gaya|chuka\s+diya|clear\s+ho\s+gaya|wapas\s+kar\s+diya|paid)\b",
+        lower,
+    ) and re.search(r"\b(payment|pending|udhaar|udhar|khata|baki|baaki|rupaye|paise)\b", lower) and not re.search(
+        r"(\?|\b(?:kitna|kitne|kis|kaun|kya|batao|dikhao)\b)", lower
+    ):
+        cust_m = re.match(r"^\s*([a-zA-Z]+(?:\s+[a-zA-Z]+)?)\s+(?:ka|ke|ki|ne)\b", utterance.strip())
+        cust_n = cust_m.group(1).strip().title() if cust_m else None
+        amt_nums = re.findall(r"\b(\d+(?:,\d+)*(?:\.\d+)?)\b", utterance)
+        pay_amt = float(amt_nums[0].replace(",", "")) if amt_nums else None
+        pm_c = "upi" if re.search(r"\b(online|upi|gpay|phonepe|paytm)\b", lower) else "cash"
+        return IntentProposal(
+            detected_language=lang,  # type: ignore[arg-type]
+            operations=[
+                VoiceOperationItem(
+                    intent="record_customer_payment",
+                    customer_query=cust_n,
+                    total_amount=pay_amt,
+                    payment_method=pm_c,  # type: ignore[arg-type]
+                )
+            ],
         )
 
     if re.search(r"(kitni\s+(?:sale|sel)|kitne\s+sales|aaj\s+ki\s+(?:sale|sel)|kal.*biki|is\s+hafte.*(?:sale|sel)|is\s+mahine.*(?:sale|sel)|today.*sale|sales\s+till\s+now|pending|kitna\s+payment|baki\s+hai)", lower):
