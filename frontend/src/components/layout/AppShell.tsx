@@ -784,9 +784,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               {/* Controls */}
               <div className="space-y-2.5">
-                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                  UI Experience
-                </p>
+                <div className="flex items-center justify-between">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                    UI Experience
+                  </p>
+                  <Link
+                    href="/landing"
+                    onClick={() => setRegisterOpen(false)}
+                    className="text-[11px] font-medium text-vermilion hover:underline"
+                  >
+                    Landing Page →
+                  </Link>
+                </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   {(
