@@ -22,7 +22,7 @@ interface SpeechRecognitionInstanceLike {
   continuous: boolean;
   interimResults: boolean;
   onresult: ((e: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((e?: unknown) => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
@@ -37,6 +37,16 @@ const WAKE_PHRASES = [
   "hey q",
   "hey queue",
   "he cue",
+  "he q",
+  "hay q",
+  "hay cue",
+  "hey kyu",
+  "hey kyun",
+  "hey you",
+  "hey cute",
+  "a cue",
+  "a q",
+  "hq",
   "wake up cue",
   "wake up q",
   "wakeup cue",
@@ -50,6 +60,9 @@ const WAKE_PHRASES = [
   "ok q",
   "okay q",
   "हे क्यू",
+  "हे क्यों",
+  "एक्यू",
+  "एक क्यू",
   "सुनो क्यू",
   "वेक अप क्यू",
   "लिसन क्यू",
@@ -447,7 +460,17 @@ export function LivingAcousticOrb() {
             startRecording({ autoStopOnSilence: true });
           }
         };
-        rec.onerror = () => {};
+        rec.onerror = (ev?: unknown) => {
+          const errCode = (ev as { error?: string } | undefined)?.error;
+          if (errCode === "not-allowed" || errCode === "service-not-allowed") {
+            cancelled = true;
+            setMicError("Allow microphone access for Hey Cue.");
+            setHandsFreeEnabled(false);
+            if (typeof window !== "undefined") {
+              window.localStorage.setItem(HANDS_FREE_STORAGE_KEY, "0");
+            }
+          }
+        };
         rec.onend = () => {
           if (!cancelled && !triggered && !isRecordingRef.current) {
             restartTimer = setTimeout(startWakeListener, 350);
@@ -767,14 +790,16 @@ export function LivingAcousticOrb() {
       {/* Institutional Status & Clean Keyboard Hints */}
       <div className="mt-3 flex flex-col items-center gap-1.5">
         <div className="flex items-center gap-2">
-          <StatusPill tone={phaseTone} dot={voicePhase === "listening" || isProcessing}>
+          <StatusPill tone={phaseTone} dot={voicePhase === "listening" || isProcessing || handsFreeEnabled}>
             {isRecording
               ? "Tap orb to send · Esc to cancel"
               : isProcessing
                 ? "Processing..."
-                : isOffline
-                  ? "Offline Queue Ready"
-                  : statusMessage}
+                : handsFreeEnabled
+                  ? 'Listening for "Hey Cue"…'
+                  : isOffline
+                    ? "Offline Queue Ready"
+                    : statusMessage}
           </StatusPill>
           {micError && <span className="text-[11px] text-crimson">{micError}</span>}
         </div>
