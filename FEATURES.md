@@ -129,7 +129,8 @@
 
 - [x] Warm light aesthetic (`Plus Jakarta Sans` + `Noto Sans Devanagari` + tabular monospace numerals)
 - [x] **Separated Header Controls:** Distinct **Live Status** badge, **Today's Sales** ticker pill, **Store-First Account Popover**, and **Settings** toggle
-- [x] **Pinned Floating Living Acoustic Orb:** Stays cleanly anchored at the bottom above scrolling chat history; features organic breathing/speaking rings, smooth vermilion hover cross-fade (`300ms`), live voice captions, cancel control, and an icon-only circular **`Keyboard`** button (`/` shortcut) right beside the orb (with Test Scenarios chip removed for a cleaner console)
+- [x] **Pinned Floating Living Acoustic Orb:** Stays cleanly anchored at the bottom above scrolling chat history; features organic breathing/speaking rings, smooth vermilion hover cross-fade (`300ms`), live voice captions, cancel control, an icon-only circular **`Keyboard`** button (`/` shortcut) on the right, and a **`Hey Cue`** hands-free wake-word toggle on the left
+- [x] **Hands-Free Wake Word & Auto-Send (`LivingAcousticOrb.tsx`):** Optional **`Hey Cue`** toggle listens locally via browser `SpeechRecognition` for **`"Hey Cue"`**, **`"Wake Up Cue"`**, **`"Listen Cue"`**, **`"Suno Cue"`**, and **`"OK Cue"`** (without streaming audio to the backend until woken), plays a subtle wake chime, records the command, and auto-sends after `1.4s` of silence while keeping all manual shortcuts (`Space`, `Esc`, `/`, `Ctrl+M`) intact
 - [x] **Tactile Paper-Slip Receipt Cards:** Instant `Reverse`, confirmation, and status badges directly in chat
 - [x] **Smooth Directional Tab Transitions:** Clicking tabs or using two-finger horizontal swipes (`Voice ↔ Inventory ↔ Sales ↔ Khata ↔ Expenses ↔ Reports`) slides smoothly in the tab's direction (`420ms`), alongside smooth chat history & settings drawer transitions
 - [x] **Two-Finger Horizontal Swipe Tab Navigation:** Swiping left/right with two fingers (on both laptop trackpads and touchscreens) smoothly slides between `Voice ↔ Inventory ↔ Sales ↔ Khata ↔ Expenses ↔ Reports`, with a directional preview badge and table horizontal-scroll protection
@@ -141,7 +142,7 @@
 ## 8. Automated Testing & Verification
 
 - [x] Security Tests (`test_security_and_policy.py`): Destructive-intent blocking, prompt-injection defense, Pydantic firewall, `₹5,000` confirmation gate, audio magic-byte validation, PII redaction (**6 tests passing**)
-- [x] Domain & Resolver Tests (`test_domain_and_resolver.py`): Hinglish numbers/fractions, unit converter, 30-day memory guard, multi-variant disambiguation with existing aliases & LLM transcript guard, `70g nahi 250 gram` quantity exclusion, Cash ↔ Online corrections, batch parsing, expense/stock/multi-day queries, returns, variant swaps, supplier khata, combined bills, split payments, and voice renames (**19 tests passing**)
+- [x] Domain & Resolver Tests (`test_domain_and_resolver.py`): Hinglish numbers/fractions, unit converter, 30-day memory guard, multi-variant disambiguation with existing aliases & LLM transcript guard, price-based variant resolution & same-price confirmation, `70g nahi 250 gram` quantity exclusion, Cash ↔ Online corrections, batch parsing, expense/stock/multi-day queries, returns, variant swaps, supplier khata, combined bills, split payments, customer payoff settlement, and voice renames (**23 tests passing**; **29 total backend tests passing**)
 - [x] Frontend Build & Typecheck: `npx tsc --noEmit` & `npm run build` clean (11/11 routes)
 
 ---
