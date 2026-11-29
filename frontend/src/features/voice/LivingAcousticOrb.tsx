@@ -12,7 +12,8 @@ interface SpeechRecognitionAlternativeLike {
 }
 interface SpeechRecognitionResultLike {
   isFinal: boolean;
-  0: SpeechRecognitionAlternativeLike;
+  length?: number;
+  [index: number]: SpeechRecognitionAlternativeLike;
 }
 interface SpeechRecognitionEventLike {
   results: ArrayLike<SpeechRecognitionResultLike>;
@@ -21,6 +22,7 @@ interface SpeechRecognitionInstanceLike {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives?: number;
   onresult: ((e: SpeechRecognitionEventLike) => void) | null;
   onerror: ((e?: unknown) => void) | null;
   onend: (() => void) | null;
@@ -32,41 +34,10 @@ interface SpeechRecognitionInstanceLike {
 const USE_LARGE_JIGGLY_ORB = true;
 
 const HANDS_FREE_STORAGE_KEY = "cue_hands_free_wake";
-const WAKE_PHRASES = [
-  "hey cue",
-  "hey q",
-  "hey queue",
-  "he cue",
-  "he q",
-  "hay q",
-  "hay cue",
-  "hey kyu",
-  "hey kyun",
-  "hey you",
-  "hey cute",
-  "a cue",
-  "a q",
-  "hq",
-  "wake up cue",
-  "wake up q",
-  "wakeup cue",
-  "wakeup q",
-  "listen cue",
-  "listen q",
-  "suno cue",
-  "suno q",
-  "ok cue",
-  "okay cue",
-  "ok q",
-  "okay q",
-  "हे क्यू",
-  "हे क्यों",
-  "एक्यू",
-  "एक क्यू",
-  "सुनो क्यू",
-  "वेक अप क्यू",
-  "लिसन क्यू",
-];
+const WAKE_REGEX_LATIN =
+  /\b(?:(?:hey|he|hay|hi|ok|okay|o\s+k|wake\s*up|listen|suno|sono)\s+(?:cue|q|queue|cube|cute|kew|kyu|kyun|crew|c\s+u|k\s+u|q\s+u)|(?:hey|he|hay)\s+you|h\s*q|a\s+(?:cue|q)|okq|heyq)\b/;
+const WAKE_REGEX_HI =
+  /(?:हे|ओके|सुनो|वेक\s*अप|लिसन)\s*(?:क्यू|क्यु|क्यों|क्यूब)|एक्यू|एक\s*क्यू/;
 
 function matchesWakePhrase(text: string): boolean {
   const norm = text
@@ -75,7 +46,7 @@ function matchesWakePhrase(text: string): boolean {
     .replace(/\s+/g, " ")
     .trim();
   if (!norm) return false;
-  return WAKE_PHRASES.some((phrase) => norm.includes(phrase));
+  return WAKE_REGEX_LATIN.test(norm) || WAKE_REGEX_HI.test(norm);
 }
 
 function playWakeChime() {
@@ -441,14 +412,22 @@ export function LivingAcousticOrb() {
         rec.lang = language === "hi" ? "hi-IN" : "en-IN";
         rec.continuous = true;
         rec.interimResults = true;
+        rec.maxAlternatives = 3;
         rec.onresult = (event) => {
           if (cancelled || triggered || isRecordingRef.current) return;
-          let recent = "";
           const startIdx = Math.max(0, event.results.length - 3);
-          for (let i = startIdx; i < event.results.length; i += 1) {
-            recent += event.results[i][0].transcript + " ";
+          let matched = false;
+          for (let alt = 0; alt < 3 && !matched; alt += 1) {
+            let candidate = "";
+            for (let i = startIdx; i < event.results.length; i += 1) {
+              const item = event.results[i][alt] ?? event.results[i][0];
+              if (item?.transcript) candidate += item.transcript + " ";
+            }
+            if (matchesWakePhrase(candidate)) {
+              matched = true;
+            }
           }
-          if (matchesWakePhrase(recent)) {
+          if (matched) {
             triggered = true;
             try {
               rec.stop();
