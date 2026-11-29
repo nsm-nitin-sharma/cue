@@ -374,8 +374,15 @@ def deterministic_fallback_parse(utterance: str, language_hint: str) -> IntentPr
             ],
         )
 
-    # Split multi-clause utterances ("20 Maggi aayi, 10 Pepsi aayi, 5 Maggi biki")
+    # Split multi-clause utterances ("20 Maggi aayi, 10 Pepsi aayi, 5 Maggi biki" or "10 Nescafe gold jars aur 10 Surf Excel ki Sel Hui Hai")
     clauses = [c.strip() for c in re.split(r"(?:,|\baur\b|\band\b)", utterance, flags=re.IGNORECASE) if c.strip()]
+    has_sale_verb = bool(re.search(r"\b(bik\w*|bech\w*|sale|sales|sel|sold|udhaar|credit)\b", lower))
+    has_recv_verb = bool(re.search(r"\b(aayi|aaya|aaye|receive|received|stock\s+add|kharid\w*)\b", lower))
+    shared_trailing_intent: str | None = (
+        "record_sale"
+        if (has_sale_verb and not has_recv_verb)
+        else ("inventory_receive" if (has_recv_verb and not has_sale_verb) else None)
+    )
     ops: list[VoiceOperationItem] = []
     for clause in clauses[:25]:
         c_no_price, c_price_hint = extract_product_price_hint(clause)
@@ -403,12 +410,12 @@ def deterministic_fallback_parse(utterance: str, language_hint: str) -> IntentPr
                     relative_date=rel_date,
                 )
             )
-        elif re.search(r"(aayi|aaya|receive|stock add|kharid)", c_low):
-            prod = re.sub(r"\b(\d+|kal|aaj|supplier|se|ki|ke|ka|bottles?|packets?|jars?|mein|aur|add|ho|gaye|gayi|aayi|aaya|hain|hai|zyada|aa)\b", " ", c_low)
+        elif re.search(r"\b(aayi|aaya|aaye|receive|received|stock\s+add|kharid\w*)\b", c_low):
+            prod = re.sub(r"\b(\d+|kal|aaj|supplier|se|ki|ke|ka|bottles?|packets?|jars?|pieces?|boxes?|mein|aur|add|ho|gaye|gayi|aayi|aaya|aaye|hain|hai|zyada|aa)\b", " ", c_low)
             prod = re.sub(r"\s+", " ", prod).strip() or None
             ops.append(VoiceOperationItem(intent="inventory_receive", product_query=prod, quantity=qty, price_hint=c_price_hint, relative_date=rel_date))
-        elif re.search(r"(bik|bech|sale|udhaar|credit)", c_low):
-            prod = re.sub(r"\b(\d+|kal|aaj|bik|biki|gyi|gayi|gaye|beche|bechi|udhaar|cash|mein|hai|hain|ke|ki|ka)\b", " ", c_low)
+        elif re.search(r"\b(bik\w*|bech\w*|sale|sales|sel|sold|udhaar|credit)\b", c_low):
+            prod = re.sub(r"\b(\d+|kal|aaj|bik\w*|bech\w*|sale|sales|sel|sold|gyi|gayi|gaye|hui|hua|hue|udhaar|credit|cash|mein|hai|hain|ke|ki|ka|bottles?|packets?|jars?|pieces?|boxes?)\b", " ", c_low)
             prod = re.sub(r"\s+", " ", prod).strip() or None
             ops.append(
                 VoiceOperationItem(
@@ -431,6 +438,20 @@ def deterministic_fallback_parse(utterance: str, language_hint: str) -> IntentPr
                     relative_date=rel_date,
                 )
             )
+        elif shared_trailing_intent and qty is not None:
+            prod = re.sub(r"\b(\d+|kal|aaj|ke|ki|ka|bottles?|packets?|jars?|pieces?|boxes?|mein|hai|hain)\b", " ", c_low)
+            prod = re.sub(r"\s+", " ", prod).strip() or None
+            if prod:
+                ops.append(
+                    VoiceOperationItem(
+                        intent=shared_trailing_intent,  # type: ignore[arg-type]
+                        product_query=prod,
+                        quantity=qty,
+                        price_hint=c_price_hint,
+                        payment_status="credit" if (shared_trailing_intent == "record_sale" and ("udhaar" in lower or "credit" in lower)) else ("paid" if shared_trailing_intent == "record_sale" else None),
+                        relative_date=rel_date,
+                    )
+                )
 
     if not ops:
         ops.append(VoiceOperationItem(intent="clarify_response", description=utterance))

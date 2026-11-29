@@ -1864,3 +1864,9 @@ async def test_customer_full_pending_payment_settlement_and_query_guard():
     )
     assert res.status == "executed"
     assert len(settled) == 1 and settled[0]["customer_id"] == "c-rahul" and settled[0]["amount"] == 94.5
+
+    # Fallback parser handles shared trailing verb & Whisper 'Sel' spelling ("10 Nescafe gold jars aur 10 Surf Excel ki Sel Hui Hai")
+    multi_fb = deterministic_fallback_parse("10 Nescafe gold jars aur 10 Surf Excel ki Sel Hui Hai", "hinglish")
+    assert len(multi_fb.operations) == 2
+    assert multi_fb.operations[0].intent == "record_sale" and multi_fb.operations[0].quantity == 10.0 and "nescafe" in (multi_fb.operations[0].product_query or "")
+    assert multi_fb.operations[1].intent == "record_sale" and multi_fb.operations[1].quantity == 10.0 and "surf excel" in (multi_fb.operations[1].product_query or "")
