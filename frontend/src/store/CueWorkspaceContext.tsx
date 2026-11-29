@@ -41,6 +41,7 @@ import type {
   InventoryMovement,
   LanguageMode,
   MascotVariant,
+  UIThemeMode,
   NewProductDraft,
   PendingConfirmation,
   Product,
@@ -88,6 +89,8 @@ interface CueWorkspaceContextValue {
   setLanguage: (lang: LanguageMode) => void;
   mascot: MascotVariant;
   setMascot: (variant: MascotVariant) => void;
+  uiTheme: UIThemeMode;
+  setUiTheme: (theme: UIThemeMode) => void;
   ttsEnabled: boolean;
   setTtsEnabled: (enabled: boolean) => void;
   isOffline: boolean;
@@ -370,6 +373,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
 
   const [language, setLanguage] = useState<LanguageMode>("hinglish");
   const [mascot, setMascotState] = useState<MascotVariant>("fox");
+  const [uiTheme, setUiThemeState] = useState<UIThemeMode>("classic");
   const [ttsEnabled, setTtsEnabled] = useState<boolean>(true);
   const [isOffline, setIsOffline] = useState<boolean>(false);
   const [voicePhase, setVoicePhase] = useState<VoicePhase>("idle");
@@ -423,6 +427,13 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
       ) {
         setMascotState(savedMascot);
       }
+      const savedTheme = window.localStorage.getItem("cue.uiTheme");
+      if (savedTheme === "classic" || savedTheme === "atelier") {
+        setUiThemeState(savedTheme);
+        document.documentElement.dataset.uiTheme = savedTheme;
+      } else {
+        document.documentElement.dataset.uiTheme = "classic";
+      }
     } catch {
       // Ignore storage access restrictions
     }
@@ -432,6 +443,16 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
     setMascotState(variant);
     try {
       window.localStorage.setItem("cue.mascotVariant", variant);
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }, []);
+
+  const setUiTheme = useCallback((theme: UIThemeMode) => {
+    setUiThemeState(theme);
+    try {
+      document.documentElement.dataset.uiTheme = theme;
+      window.localStorage.setItem("cue.uiTheme", theme);
     } catch {
       // Ignore storage access restrictions
     }
@@ -2996,6 +3017,8 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
         setLanguage,
         mascot,
         setMascot,
+        uiTheme,
+        setUiTheme,
         ttsEnabled,
         setTtsEnabled,
         isOffline,

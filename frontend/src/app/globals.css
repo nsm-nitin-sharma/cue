@@ -3,20 +3,96 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --c-paper: 247 248 250;
+    --c-paper-elevated: 255 255 255;
+    --c-paper-subtle: 241 243 246;
+    --c-paper-wash: 228 231 236;
+    --c-ink: 15 23 42;
+    --c-ink-secondary: 71 84 103;
+    --c-ink-muted: 102 112 133;
+    --c-ink-faint: 152 162 179;
+    --c-rule: 228 231 236;
+    --c-rule-strong: 208 213 221;
+    --c-vermilion: 29 78 216;
+    --c-vermilion-hover: 30 64 175;
+    --c-vermilion-soft: 239 246 255;
+    --c-vermilion-ring: rgba(37, 99, 235, 0.22);
+    --c-sage: 21 128 61;
+    --c-sage-soft: 236 253 243;
+    --c-ochre: 180 83 9;
+    --c-ochre-soft: 255 250 235;
+    --c-crimson: 185 28 28;
+    --c-crimson-soft: 254 242 242;
+  }
+
+  html[data-ui-theme="atelier"] {
+    --c-paper: 9 12 18;
+    --c-paper-elevated: 17 22 34;
+    --c-paper-subtle: 24 30 45;
+    --c-paper-wash: 34 41 59;
+    --c-ink: 241 245 249;
+    --c-ink-secondary: 148 163 184;
+    --c-ink-muted: 100 116 139;
+    --c-ink-faint: 71 85 105;
+    --c-rule: 30 38 56;
+    --c-rule-strong: 46 58 84;
+    --c-vermilion: 56 189 248;
+    --c-vermilion-hover: 14 165 233;
+    --c-vermilion-soft: 12 35 56;
+    --c-vermilion-ring: rgba(56, 189, 248, 0.28);
+    --c-sage: 52 211 153;
+    --c-sage-soft: 11 41 33;
+    --c-ochre: 251 191 36;
+    --c-ochre-soft: 43 32 11;
+    --c-crimson: 248 113 113;
+    --c-crimson-soft: 45 20 24;
+    color-scheme: dark;
+  }
+
   html {
-    background-color: #F7F8FA;
-    color: #0F172A;
+    background-color: rgb(var(--c-paper));
+    color: rgb(var(--c-ink));
     overscroll-behavior-x: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    background-color: #F7F8FA;
-    color: #0F172A;
+    background-color: rgb(var(--c-paper));
+    color: rgb(var(--c-ink));
     overscroll-behavior-x: none;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    transition: background-color 220ms ease, color 220ms ease;
   }
+}
+
+html[data-ui-theme="atelier"] .receipt-slip {
+  background: linear-gradient(180deg, rgba(22, 28, 42, 0.96), rgba(15, 19, 29, 0.98));
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 28px rgba(0, 0, 0, 0.36);
+}
+
+html[data-ui-theme="atelier"] .bg-white {
+  background-color: rgb(var(--c-paper-elevated));
+}
+
+html[data-ui-theme="atelier"] .hover\:bg-white:hover {
+  background-color: rgb(var(--c-paper-subtle));
+}
+
+html[data-ui-theme="atelier"] .atelier-canvas-bg {
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% 0%, rgba(56, 189, 248, 0.07), transparent 70%),
+    radial-gradient(circle at 85% 85%, rgba(52, 211, 153, 0.04), transparent 55%);
+}
+
+html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb {
+  background: #273147;
+}
+
+html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover {
+  background: #3B4968;
 }
 
 .tabular-nums {

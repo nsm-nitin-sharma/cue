@@ -23,21 +23,27 @@ import {
   Store,
   Trash2,
   UserCheck,
+  Package,
+  ReceiptText,
+  Users,
+  Wallet,
+  BarChart3,
+  Sparkles,
 } from "lucide-react";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import { formatINR } from "@/lib/format";
 import { StatusPill, ConfirmDrawer } from "@/components/ui/LedgerPrimitives";
 import { NewEntityPopup } from "@/features/voice/NewEntityPopup";
 import { CueMascot, MASCOT_CATALOG } from "@/features/voice/CueMascot";
-import type { LanguageMode } from "@/types/cue";
+import type { LanguageMode, UIThemeMode } from "@/types/cue";
 
 const NAV_TABS = [
-  { href: "/", label: "Voice" },
-  { href: "/inventory", label: "Inventory" },
-  { href: "/sales", label: "Sales" },
-  { href: "/customers", label: "Khata" },
-  { href: "/expenses", label: "Expenses" },
-  { href: "/reports", label: "Reports" },
+  { href: "/", label: "Voice", icon: Mic },
+  { href: "/inventory", label: "Inventory", icon: Package },
+  { href: "/sales", label: "Sales", icon: ReceiptText },
+  { href: "/customers", label: "Khata", icon: Users },
+  { href: "/expenses", label: "Expenses", icon: Wallet },
+  { href: "/reports", label: "Reports", icon: BarChart3 },
 ];
 
 let pendingTabDirection: "next" | "prev" | "none" = "none";
@@ -80,6 +86,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setLanguage,
     mascot,
     setMascot,
+    uiTheme,
+    setUiTheme,
     ttsEnabled,
     setTtsEnabled,
     isOffline,
@@ -250,15 +258,153 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const tierLabel =
     store.tier === "free" ? "Free" : store.tier === "growth" ? "Growth" : "Pro";
+  const isAtelier = uiTheme === "atelier";
 
   return (
-    <div className="h-screen overflow-hidden flex flex-col bg-paper text-ink relative">
-      {/* Precision Institutional Top Bar */}
-      <header className="sticky top-0 z-30 h-14 px-4 sm:px-8 flex items-center justify-between gap-4 bg-paper-elevated/95 backdrop-blur-md border-b border-rule">
+    <div
+      className={`h-screen overflow-hidden flex bg-paper text-ink relative ${
+        isAtelier ? "flex-col md:flex-row atelier-canvas-bg" : "flex-col"
+      }`}
+    >
+      {/* OBSIDIAN STUDIO (Atelier) — Desktop Left Architectural Command Rail */}
+      {isAtelier && (
+        <aside className="hidden md:flex w-[244px] shrink-0 flex-col bg-paper-elevated/90 backdrop-blur-xl border-r border-rule z-30">
+          {/* Brand + Studio Tag */}
+          <div className="px-4 pt-4 pb-3 flex items-center justify-between border-b border-rule">
+            <Link href="/" className="flex items-center gap-2.5 group">
+              <span className="w-7 h-7 rounded-lg bg-vermilion/15 border border-vermilion/40 text-vermilion flex items-center justify-center text-xs font-mono font-bold shadow-[0_0_16px_rgba(56,189,248,0.18)]">
+                C
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-semibold tracking-tight text-ink">Cue</span>
+                <span className="px-1.5 py-0.5 rounded bg-vermilion-soft text-vermilion text-[9px] font-mono uppercase tracking-widest">
+                  Studio
+                </span>
+              </div>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setRegisterOpen(true)}
+              className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-subtle border border-transparent hover:border-rule transition-colors"
+              title="Store Settings & UI Experience"
+              aria-label="Open settings"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Session Date Selector */}
+          <div className="px-3 pt-3">
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(true)}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs bg-paper-subtle/70 border border-rule hover:border-vermilion/40 transition-colors"
+              title="Open 30-day ledger history"
+            >
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <CalendarDays className="w-3.5 h-3.5 text-vermilion shrink-0" />
+                <span className="font-medium text-ink truncate">{activeConversation.label}</span>
+              </span>
+              <span className="font-mono text-[10px] text-ink-muted shrink-0">
+                {activeConversation.date.slice(5)}
+              </span>
+            </button>
+          </div>
+
+          {/* Vertical Studio Navigation */}
+          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+            <p className="px-2.5 pb-1.5 text-[9px] font-mono uppercase tracking-[0.16em] text-ink-faint">
+              Workspace
+            </p>
+            {NAV_TABS.map((tab, idx) => {
+              const active = pathname === tab.href;
+              const Icon = tab.icon;
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  onClick={() => prepareTabDirection(idx)}
+                  className={`relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all duration-200 ${
+                    active
+                      ? "bg-vermilion-soft/90 text-ink border border-vermilion/30 shadow-sm"
+                      : "text-ink-secondary hover:text-ink hover:bg-paper-subtle/60 border border-transparent"
+                  }`}
+                >
+                  {active && (
+                    <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-vermilion" />
+                  )}
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? "text-vermilion" : "text-ink-muted"}`} />
+                  <span>{tab.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Bottom Today's Pulse Card & Store Footer */}
+          <div className="p-3 space-y-2.5 border-t border-rule">
+            {(isOffline || offlineQueue.length > 0) && (
+              <button
+                type="button"
+                onClick={() => setRegisterOpen(true)}
+                className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-medium bg-ochre-soft text-ochre border border-ochre/25"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <WifiOff className="w-3 h-3" />
+                  Offline Queue
+                </span>
+                <span className="font-mono">{offlineQueue.length}</span>
+              </button>
+            )}
+
+            <Link
+              href="/sales"
+              className="block p-3 rounded-xl bg-paper-subtle/70 border border-rule hover:border-vermilion/30 transition-colors space-y-2"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  Today&apos;s Pulse
+                </span>
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono text-sage">
+                  <span className={`w-1.5 h-1.5 rounded-full ${isLiveBackend ? "bg-sage animate-pulse" : "bg-ochre"}`} />
+                  {isLiveBackend ? "Live" : isDemoMode ? "Demo" : "Local"}
+                </span>
+              </div>
+              <p className="text-lg font-mono font-semibold tabular-nums text-ink">
+                {formatINR(todayStats.salesTotal)}
+              </p>
+              <div className="flex items-center justify-between text-[10px] font-mono text-ink-muted pt-1.5 border-t border-rule">
+                <span className="text-sage">Cash {formatINR(todayStats.cashTotal)}</span>
+                <span className="text-ochre">Due {formatINR(todayStats.udhaarTotal)}</span>
+              </div>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setRegisterOpen(true)}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs bg-paper border border-rule hover:border-rule-strong transition-colors"
+            >
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <Store className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                <span className="font-medium text-ink truncate">{store.name}</span>
+              </span>
+              <span className="text-[10px] font-mono text-vermilion uppercase">{tierLabel}</span>
+            </button>
+          </div>
+        </aside>
+      )}
+
+      {/* Main Column Wrapper */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 relative">
+      {/* Precision Institutional Top Bar (Always in Classic, Mobile-only in Atelier) */}
+      <header
+        className={`sticky top-0 z-30 h-14 px-4 sm:px-8 items-center justify-between gap-4 bg-paper-elevated/95 backdrop-blur-md border-b border-rule ${
+          isAtelier ? "flex md:hidden" : "flex"
+        }`}
+      >
         {/* Left: Monogram + Business + Active Day */}
         <div className="flex items-center gap-3 min-w-0">
           <Link href="/" className="flex items-center gap-2 shrink-0 group">
-            <span className="w-6 h-6 rounded-md bg-ink text-white flex items-center justify-center text-[11px] font-mono font-semibold tracking-tight group-hover:bg-vermilion transition-colors">
+            <span className="w-6 h-6 rounded-md bg-ink text-paper-elevated flex items-center justify-center text-[11px] font-mono font-semibold tracking-tight group-hover:bg-vermilion transition-colors">
               C
             </span>
             <span className="text-sm font-semibold tracking-tight text-ink">Cue</span>
@@ -536,13 +682,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link
           href="/"
           onClick={() => prepareTabDirection(0)}
-          className="fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-ink hover:bg-vermilion text-white shadow-orb transition-colors"
+          className="fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-ink hover:bg-vermilion text-paper-elevated shadow-orb transition-colors"
           title="Return to Voice Console"
         >
           <Mic className="w-4 h-4" />
           <span className="text-xs font-medium tracking-tight">Voice Console</span>
         </Link>
       )}
+      </div>
 
       {/* Slide-Over Drawer 1: 30-Day Daily Ledger History (Smooth Open & Close) */}
       <div
@@ -670,6 +817,77 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {/* Controls */}
               <div className="space-y-2.5">
                 <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  UI Experience
+                </p>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      {
+                        id: "classic",
+                        name: "Warm Ledger",
+                        subtitle: "Classic light · Top bar",
+                        swatchBg: "bg-[#F7F8FA] border-[#D0D5DD]",
+                        swatchBar: "bg-[#0F172A]",
+                        swatchAccent: "bg-[#1D4ED8]",
+                      },
+                      {
+                        id: "atelier",
+                        name: "Obsidian Studio",
+                        subtitle: "Spatial rail · Minimal dark",
+                        swatchBg: "bg-[#090C12] border-[#2E3A54]",
+                        swatchBar: "bg-[#111622]",
+                        swatchAccent: "bg-[#38BDF8]",
+                      },
+                    ] as {
+                      id: UIThemeMode;
+                      name: string;
+                      subtitle: string;
+                      swatchBg: string;
+                      swatchBar: string;
+                      swatchAccent: string;
+                    }[]
+                  ).map((opt) => {
+                    const active = uiTheme === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setUiTheme(opt.id)}
+                        aria-pressed={active}
+                        className={`flex flex-col gap-2 p-2.5 rounded-xl border text-left transition-all ${
+                          active
+                            ? "bg-paper border-vermilion shadow-slip ring-1 ring-vermilion/30"
+                            : "bg-paper-subtle/60 border-rule hover:border-rule-strong"
+                        }`}
+                      >
+                        <div className={`w-full h-9 rounded-lg border overflow-hidden flex ${opt.swatchBg}`}>
+                          {opt.id === "classic" ? (
+                            <div className="w-full flex flex-col">
+                              <div className={`h-2.5 w-full ${opt.swatchBar}`} />
+                              <div className="flex-1 flex items-center justify-center">
+                                <span className={`w-2.5 h-2.5 rounded-full ${opt.swatchAccent}`} />
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="w-full flex">
+                              <div className={`w-4 h-full border-r border-white/10 ${opt.swatchBar}`} />
+                              <div className="flex-1 flex items-center justify-center">
+                                <span className={`w-2.5 h-2.5 rounded-full ${opt.swatchAccent}`} />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-ink truncate">{opt.name}</p>
+                          <p className="text-[10px] text-ink-muted truncate">{opt.subtitle}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted pt-2">
                   Voice &amp; Network Policy
                 </p>
 
