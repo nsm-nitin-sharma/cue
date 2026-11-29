@@ -37,12 +37,12 @@ export default function InventoryPage() {
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
   const [name, setName] = useState("");
-  const [category, setCategory] = useState("Beverages");
+  const [category, setCategory] = useState("");
   const [baseUnit, setBaseUnit] = useState<BaseUnit>("piece");
-  const [costPrice, setCostPrice] = useState("20");
-  const [sellingPrice, setSellingPrice] = useState("25");
-  const [stock, setStock] = useState("10");
-  const [lowThreshold, setLowThreshold] = useState("5");
+  const [costPrice, setCostPrice] = useState("");
+  const [sellingPrice, setSellingPrice] = useState("");
+  const [stock, setStock] = useState("");
+  const [lowThreshold, setLowThreshold] = useState("");
   const [aliases, setAliases] = useState("");
 
   const filteredProducts = products.filter(
@@ -55,12 +55,12 @@ export default function InventoryPage() {
   const resetForm = () => {
     setEditingId(null);
     setName("");
-    setCategory("Beverages");
+    setCategory("");
     setBaseUnit("piece");
-    setCostPrice("20");
-    setSellingPrice("25");
-    setStock("10");
-    setLowThreshold("5");
+    setCostPrice("");
+    setSellingPrice("");
+    setStock("");
+    setLowThreshold("");
     setAliases("");
     setShowAdd(false);
   };
@@ -88,7 +88,7 @@ export default function InventoryPage() {
     if (editingId) {
       await updateProduct(editingId, {
         name: name.trim(),
-        category,
+        category: category.trim() || "General",
         baseUnit,
         costPrice: Number(costPrice) || 0,
         sellingPrice: Number(sellingPrice) || 0,
@@ -101,7 +101,7 @@ export default function InventoryPage() {
       addManualProduct({
         skuCode: `SKU-${Math.floor(100 + Math.random() * 899)}`,
         name: name.trim(),
-        category,
+        category: category.trim() || "General",
         baseUnit,
         costPrice: Number(costPrice) || 0,
         sellingPrice: Number(sellingPrice) || 0,
@@ -228,73 +228,123 @@ export default function InventoryPage() {
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <input
-                type="text"
-                required
-                placeholder="Product Name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="sm:col-span-2 px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
-              />
-              <input
-                type="text"
-                placeholder="Category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
-              />
-              <select
-                value={baseUnit}
-                onChange={(e) => setBaseUnit(e.target.value as BaseUnit)}
-                className="px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
-              >
-                <option value="piece">piece</option>
-                <option value="packet">packet</option>
-                <option value="kg">kg</option>
-                <option value="litre">litre</option>
-                <option value="box">box</option>
-              </select>
-              <input
-                type="number"
-                placeholder="Cost ₹"
-                value={costPrice}
-                onChange={(e) => setCostPrice(e.target.value)}
-                className="px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
-              />
-              <input
-                type="number"
-                placeholder="Sell ₹"
-                value={sellingPrice}
-                onChange={(e) => setSellingPrice(e.target.value)}
-                className="px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
-              />
-              <input
-                type="number"
-                placeholder={editingId ? "Current Stock" : "Opening Qty"}
-                value={stock}
-                onChange={(e) => setStock(e.target.value)}
-                className="px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
-              />
-              <input
-                type="number"
-                placeholder="Low Stock Limit"
-                value={lowThreshold}
-                onChange={(e) => setLowThreshold(e.target.value)}
-                className="px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
-              />
-              <input
-                type="text"
-                placeholder="Aliases (comma separated)"
-                value={aliases}
-                onChange={(e) => setAliases(e.target.value)}
-                className="sm:col-span-3 px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl text-xs font-medium bg-ink text-paper-elevated hover:bg-vermilion transition-colors"
-              >
-                {editingId ? "Save Changes" : "Save Item"}
-              </button>
+              <div className="sm:col-span-2 space-y-1">
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  Product Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Maggi Masala 70g"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  Category
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Noodles"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  Unit
+                </label>
+                <select
+                  value={baseUnit}
+                  onChange={(e) => setBaseUnit(e.target.value as BaseUnit)}
+                  className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+                >
+                  <option value="piece">piece</option>
+                  <option value="packet">packet</option>
+                  <option value="kg">kg</option>
+                  <option value="litre">litre</option>
+                  <option value="box">box</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  Cost Price (₹)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="0"
+                  value={costPrice}
+                  onChange={(e) => setCostPrice(e.target.value)}
+                  className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  Selling Price (₹)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="0"
+                  value={sellingPrice}
+                  onChange={(e) => setSellingPrice(e.target.value)}
+                  className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  {editingId ? "Current Stock" : "Opening Qty"}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="0"
+                  value={stock}
+                  onChange={(e) => setStock(e.target.value)}
+                  className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  Low-Stock Alert
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="5"
+                  value={lowThreshold}
+                  onChange={(e) => setLowThreshold(e.target.value)}
+                  className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+                />
+              </div>
+              <div className="sm:col-span-3 space-y-1">
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  Spoken Aliases
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. maggie, meggi (comma separated)"
+                  value={aliases}
+                  onChange={(e) => setAliases(e.target.value)}
+                  className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+                />
+              </div>
+              <div className="flex items-end">
+                <button
+                  type="submit"
+                  className="w-full px-4 py-2.5 rounded-xl text-xs font-medium bg-ink text-paper-elevated hover:bg-vermilion transition-colors"
+                >
+                  {editingId ? "Save Changes" : "Save Item"}
+                </button>
+              </div>
             </form>
           )}
 
