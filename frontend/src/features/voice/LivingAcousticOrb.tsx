@@ -719,17 +719,20 @@ export function LivingAcousticOrb() {
             onClick={toggleHandsFree}
             aria-pressed={handsFreeEnabled}
             aria-label="Toggle hands-free Hey Cue wake word"
-            title="Hands-free wake words: Hey Cue, Wake Up Cue, Listen Cue, Suno Cue"
+            title={
+              handsFreeEnabled
+                ? 'Hands-Free ON (Say "Hey Cue", "OK Cue", "Listen Cue", "Suno Cue")'
+                : 'Enable Hands-Free ("Hey Cue")'
+            }
             className={`absolute ${
               USE_LARGE_JIGGLY_ORB ? "right-[calc(50%+82px)]" : "right-[calc(50%+68px)]"
-            } inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium border shadow-slip transition-all duration-200 active:scale-95 ${
+            } w-10 h-10 rounded-full flex items-center justify-center border shadow-slip transition-all duration-200 active:scale-95 ${
               handsFreeEnabled
                 ? "bg-ink text-paper-elevated border-ink hover:bg-ink/90"
-                : "bg-paper-elevated border-rule-strong text-ink-secondary hover:text-ink hover:border-ink hover:bg-white"
+                : "bg-paper-elevated border-rule-strong text-ink hover:border-ink hover:bg-white"
             }`}
           >
-            <AudioLines className={`w-3.5 h-3.5 shrink-0 ${handsFreeEnabled ? "animate-pulse" : ""}`} />
-            <span className="hidden sm:inline">{handsFreeEnabled ? "Hey Cue · On" : "Hey Cue"}</span>
+            <AudioLines className={`w-4 h-4 shrink-0 ${handsFreeEnabled ? "animate-pulse" : ""}`} />
           </button>
         )}
 
