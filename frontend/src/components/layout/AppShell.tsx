@@ -970,10 +970,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     }}
                   />
                 </div>
-                <p className="text-[11px] text-ink-muted flex items-center gap-1.5 pt-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-sage shrink-0" />
-                  Parser-only AI · Negative stock blocked · ≥ ₹5,000 gated
-                </p>
               </div>
 
               {authUser && (
