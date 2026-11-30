@@ -453,7 +453,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           {/* 3. Store & Account Popover Pill */}
-          {authUser ? (
+          {authUser || isDemoMode ? (
             <div className="relative">
               <button
                 type="button"
@@ -505,8 +505,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <UserCheck className="w-3 h-3 text-sage shrink-0" />
                     <span>Signed in as</span>
                   </div>
-                  <p className="text-xs font-medium text-ink truncate">{authUser.name}</p>
-                  {authUser.email && authUser.email !== authUser.name && (
+                  <p className="text-xs font-medium text-ink truncate">{authUser?.name ?? "Evaluator (Demo Store)"}</p>
+                  {authUser?.email && authUser.email !== authUser.name && (
                     <p className="text-[11px] font-mono text-ink-muted truncate">{authUser.email}</p>
                   )}
                 </div>
@@ -1052,7 +1052,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Crown className="w-3.5 h-3.5 text-ochre" />
                 Plans ({tierLabel})
               </Link>
-              {authUser ? (
+              {authUser || isDemoMode ? (
                 <button
                   type="button"
                   onClick={() => {
