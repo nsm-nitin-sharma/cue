@@ -4,6 +4,17 @@
 
 ---
 
+## What's Inside Cue (Key Features)
+
+- **Voice-First Operations Console:** Speak naturally in **Hindi, Hinglish, or English** (or type `/` commands) to run daily shop operations with `"Suno Cue"` hands-free mode and instant neural voice replies.
+- **Inventory & Variant Control:** Receive stock, record damage or expiry, adjust quantities, track low-stock alerts, and resolve multi-variant SKUs (e.g., *70g vs 250g*, or *₹10 wali Maggi*) without guessing.
+- **Sales, Returns & Combined Bills:** Log cash, online (UPI/GPay/PhonePe), split, or *udhaar* sales, handle customer returns, and undo or correct recent transactions by voice.
+- **Customer & Supplier Khata:** Track customer credit (*udhaar*) balances, record repayments, and manage wholesale supplier payables separately.
+- **Expenses & Real-Time Reports:** Record shop expenses and view live daily/weekly summaries, revenue, profit insights, and 30-day rolling conversation history.
+- **Safety Guardrails & Offline Resilience:** AI acts strictly as a read-only JSON intent parser; negative stock is blocked, transactions ≥ ₹5,000 require explicit confirmation, and offline commands queue in browser `IndexedDB` for FIFO sync.
+
+---
+
 ## Architecture Highlights
 
 - **Frontend:** Next.js 15 (App Router), React, TypeScript, Tailwind CSS, `MediaRecorder` + Web Audio `AnalyserNode`, `SpeechSynthesis` TTS (with instant voice barge-in), `IndexedDB` FIFO offline queue.
