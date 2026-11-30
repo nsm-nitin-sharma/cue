@@ -778,7 +778,7 @@ export function LivingAcousticOrb() {
               : isProcessing
                 ? "Processing..."
                 : handsFreeEnabled
-                  ? 'Listening for "Hey Cue"…'
+                  ? 'Listening for "Suno Cue"…'
                   : isOffline
                     ? "Offline Queue Ready"
                     : statusMessage}
@@ -840,7 +840,7 @@ export function LivingAcousticOrb() {
                   }`}
                 >
                   {handsFreeEnabled && <span className="w-1.5 h-1.5 rounded-full bg-sage animate-pulse" />}
-                  Hey Cue
+                  Suno Cue
                 </kbd>
                 <span>Hands-Free</span>
               </button>
