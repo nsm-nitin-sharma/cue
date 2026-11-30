@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Search, Plus, Tag, ArrowDownUp, Archive, Sparkles, Pencil, X, AlertTriangle } from "lucide-react";
+import { Search, Plus, Tag, ArrowDownUp, Archive, Pencil, X, AlertTriangle } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { StatusPill, Amount } from "@/components/ui/LedgerPrimitives";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
@@ -9,7 +9,7 @@ import { formatShortOp } from "@/lib/format";
 import type { BaseUnit, Product } from "@/types/cue";
 
 export default function InventoryPage() {
-  const { products, movements, addManualProduct, updateProduct, archiveProduct, clearUnusedCatalog } =
+  const { products, movements, addManualProduct, updateProduct, archiveProduct } =
     useCueWorkspace();
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<"stock" | "movements" | "losses">("stock");
@@ -166,25 +166,6 @@ export default function InventoryPage() {
                   Damaged / Expired ({lossMovements.length})
                 </button>
               </div>
-
-              {products.length > 0 && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const count = await clearUnusedCatalog();
-                    setActionMsg(
-                      count > 0
-                        ? `Removed ${count} unused catalog item${count === 1 ? "" : "s"}.`
-                        : "Only items with stock history remain — use Archive on individual rows if needed."
-                    );
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-paper-elevated border border-rule hover:border-rule-strong text-ink-secondary hover:text-ink transition-colors"
-                  title="Remove unused preloaded sample items without transaction history"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-ochre" />
-                  Clear Unused Items
-                </button>
-              )}
 
               <button
                 type="button"

@@ -33,6 +33,7 @@ import {
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import { formatINR } from "@/lib/format";
 import { StatusPill, ConfirmDrawer } from "@/components/ui/LedgerPrimitives";
+import { CueLogo } from "@/components/ui/CueLogo";
 import { NewEntityPopup } from "@/features/voice/NewEntityPopup";
 import { CueMascot, MASCOT_CATALOG } from "@/features/voice/CueMascot";
 import type { LanguageMode, UIThemeMode } from "@/types/cue";
@@ -270,13 +271,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-30 px-4 sm:px-8 pt-3 pb-2 flex items-center justify-between gap-3">
           {/* Left: Tactile Store Stamp & History Trigger */}
           <div className="flex items-center gap-2 min-w-0">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-paper-elevated/95 border border-rule shadow-slip backdrop-blur-md">
+            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-paper-elevated/95 border border-rule shadow-slip backdrop-blur-md">
               <Link href="/" className="inline-flex items-center gap-2 shrink-0 group">
-                <span className="w-5 h-5 rounded-full bg-vermilion text-white flex items-center justify-center text-[10px] font-mono font-bold">
-                  C
-                </span>
-                <span className="text-xs font-semibold tracking-tight text-ink">{store.name}</span>
+                <CueLogo size="sm" />
               </Link>
+              <span className="h-3 w-px bg-rule hidden sm:inline" />
+              <span className="text-xs font-medium tracking-tight text-ink-secondary truncate max-w-[140px]">
+                {store.name}
+              </span>
               <span className="h-3 w-px bg-rule hidden sm:inline" />
               <span
                 className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-sage"
@@ -370,11 +372,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         {/* Left: Monogram + Business + Active Day */}
         <div className="flex items-center gap-3 min-w-0">
-          <Link href="/" className="flex items-center gap-2 shrink-0 group">
-            <span className="w-6 h-6 rounded-md bg-ink text-paper-elevated flex items-center justify-center text-[11px] font-mono font-semibold tracking-tight group-hover:bg-vermilion transition-colors">
-              C
-            </span>
-            <span className="text-sm font-semibold tracking-tight text-ink">Cue</span>
+          <Link href="/" className="flex items-center shrink-0">
+            <CueLogo size="md" />
           </Link>
 
           <span className="text-rule-strong hidden sm:inline">/</span>
@@ -765,18 +764,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               {/* Controls */}
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                    UI Experience
-                  </p>
-                  <Link
-                    href="/landing"
-                    onClick={() => setRegisterOpen(false)}
-                    className="text-[11px] font-medium text-vermilion hover:underline"
-                  >
-                    Landing Page →
-                  </Link>
-                </div>
+                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  UI Experience
+                </p>
 
                 <div className="grid grid-cols-2 gap-2">
                   {(
