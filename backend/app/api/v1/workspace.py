@@ -25,17 +25,27 @@ router = APIRouter(tags=["workspace"])
 def health_check() -> dict:
     settings = get_settings()
     db_ready = False
-    try:
-        db = get_admin_supabase()
-        db.table("subscription_plans").select("code").limit(1).execute()
-        db_ready = True
-    except Exception:
-        db_ready = False
+    if settings.supabase_admin_configured:
+        try:
+            db = get_admin_supabase()
+            db.table("subscription_plans").select("code").limit(1).execute()
+            db_ready = True
+        except Exception:
+            db_ready = False
+    llm_provider = settings.LLM_PROVIDER.strip().lower()
+    stt_provider = settings.STT_PROVIDER.strip().lower()
     return {
         "status": "ok",
         "stt_provider": settings.STT_PROVIDER,
         "llm_provider": settings.LLM_PROVIDER,
         "database_schema_ready": db_ready,
+        "supabase_configured": settings.supabase_configured,
+        "llm_configured": settings.gemini_configured or llm_provider == "ollama",
+        "stt_configured": (
+            settings.groq_configured
+            or stt_provider in {"faster_whisper", "indic_conformer"}
+            or (stt_provider == "gemini_audio" and settings.gemini_configured)
+        ),
     }
 
 

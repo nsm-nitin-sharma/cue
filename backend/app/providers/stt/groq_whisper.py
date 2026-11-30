@@ -69,7 +69,7 @@ class GroqWhisperProvider(STTProvider):
         vocab_hints: list[str] | None = None,
     ) -> STTResult:
         settings = get_settings()
-        if not settings.GROQ_API_KEY:
+        if not settings.groq_configured:
             raise AudioValidationError("GROQ_API_KEY is not configured on the server.")
 
         headers = {

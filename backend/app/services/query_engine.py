@@ -39,7 +39,7 @@ class QueryEngine:
         )
         start_str = start_d.isoformat()
         end_str = end_d.isoformat()
-        is_today_only = start_str == today_str and end_str == today_str
+        is_today_only = (date_range in (None, "", "today")) and start_str == today_str and end_str == today_str
         range_tag = "Aaj abhi tak" if is_today_only else range_label
 
         if topic == "stock_check":

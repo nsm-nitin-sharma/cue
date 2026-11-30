@@ -1,0 +1,19 @@
+# Ignore secrets and local artifacts so images never bake credentials
+.git
+.env
+.env.*
+!.env.example
+!.env.local.example
+*.env
+*.pem
+*.key
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+node_modules
+.next
+out
+*.log
+tmp
