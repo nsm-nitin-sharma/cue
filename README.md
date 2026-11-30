@@ -15,7 +15,23 @@
 
 ---
 
-## Quick Setup Guide
+## Docker Quick Start (No `.env` or Secret Keys Required)
+
+Run the full application with a single command:
+
+```bash
+docker compose up --build
+```
+
+Then open **http://localhost:3000** (and backend health at **http://localhost:8000/api/v1/health**).
+
+- Works out of the box **without** creating a `.env` file or setting any API/database keys.
+- Use **Sign In → 1-Click Evaluator Login** (or type commands directly in the Voice Operations Console) to explore seeded inventory, sales, khata, expenses, reports, and voice workflows.
+- Optional: Copy `.env.example` to `.env` and fill in your Supabase, Gemini, and Groq keys before running `docker compose up --build` to connect live cloud services.
+
+---
+
+## Quick Setup Guide (Local Dev)
 
 ### 1. Apply Supabase SQL Migrations
 In your Supabase Dashboard → **SQL Editor**, run these 4 migration files in exact order:

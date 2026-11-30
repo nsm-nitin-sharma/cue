@@ -27,7 +27,7 @@ _jwks_client: PyJWKClient | None = None
 def _get_jwks_client() -> PyJWKClient | None:
     global _jwks_client
     settings = get_settings()
-    if not settings.SUPABASE_URL:
+    if not settings.supabase_configured:
         return None
     if _jwks_client is None:
         jwks_url = f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/.well-known/jwks.json"
@@ -115,7 +115,7 @@ async def verify_supabase_jwt(token: str) -> dict[str, Any]:
             pass
 
     # Fallback: direct Supabase Auth introspection (supports HS256 & newly rotated keys)
-    if not settings.SUPABASE_URL or not settings.SUPABASE_ANON_KEY:
+    if not settings.supabase_configured:
         raise AuthenticationError("Supabase auth configuration missing")
 
     auth_url = f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/user"

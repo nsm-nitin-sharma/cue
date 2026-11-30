@@ -470,7 +470,7 @@ class GeminiLLMProvider(LLMProvider):
         customer_hints: list[dict[str, Any]],
     ) -> IntentProposal:
         settings = get_settings()
-        if not settings.GEMINI_API_KEY:
+        if not settings.gemini_configured:
             return deterministic_fallback_parse(utterance, language_hint)
 
         prompt_context = {

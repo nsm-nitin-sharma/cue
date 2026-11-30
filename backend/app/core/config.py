@@ -3,6 +3,25 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def is_configured_value(value: str | None) -> bool:
+    """Return True only when an env value is non-empty and not an example placeholder."""
+    cleaned = (value or "").strip()
+    if not cleaned:
+        return False
+    lower = cleaned.lower()
+    placeholder_markers = (
+        "your-",
+        "your_",
+        "your-project-ref",
+        "placeholder",
+        "changeme",
+        "<your",
+        "replace-me",
+        "replace_me",
+    )
+    return not any(marker in lower for marker in placeholder_markers)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -51,6 +70,22 @@ class Settings(BaseSettings):
     @property
     def max_audio_bytes(self) -> int:
         return self.MAX_AUDIO_UPLOAD_MB * 1024 * 1024
+
+    @property
+    def supabase_configured(self) -> bool:
+        return is_configured_value(self.SUPABASE_URL) and is_configured_value(self.SUPABASE_ANON_KEY)
+
+    @property
+    def supabase_admin_configured(self) -> bool:
+        return is_configured_value(self.SUPABASE_URL) and is_configured_value(self.SUPABASE_SERVICE_ROLE_KEY)
+
+    @property
+    def gemini_configured(self) -> bool:
+        return is_configured_value(self.GEMINI_API_KEY)
+
+    @property
+    def groq_configured(self) -> bool:
+        return is_configured_value(self.GROQ_API_KEY)
 
 
 @lru_cache(maxsize=1)

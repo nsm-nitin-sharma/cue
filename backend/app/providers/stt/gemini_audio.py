@@ -18,7 +18,7 @@ class GeminiAudioSTTProvider(STTProvider):
         vocab_hints: list[str] | None = None,
     ) -> STTResult:
         settings = get_settings()
-        if not settings.GEMINI_API_KEY:
+        if not settings.gemini_configured:
             raise AudioValidationError("GEMINI_API_KEY is missing for Gemini Audio STT.")
 
         b64_audio = base64.b64encode(audio_bytes).decode("ascii")
