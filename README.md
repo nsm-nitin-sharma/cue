@@ -4,6 +4,17 @@
 
 ---
 
+## What's Inside Cue (Key Features)
+
+- **Voice-First Operations Console:** Speak naturally in **Hindi, Hinglish, or English** (or type `/` commands) to run daily shop operations with `"Suno Cue"` hands-free mode and instant neural voice replies.
+- **Inventory & Variant Control:** Receive stock, record damage or expiry, adjust quantities, track low-stock alerts, and resolve multi-variant SKUs (e.g., *70g vs 250g*, or *₹10 wali Maggi*) without guessing.
+- **Sales, Returns & Combined Bills:** Log cash, online (UPI/GPay/PhonePe), split, or *udhaar* sales, handle customer returns, and undo or correct recent transactions by voice.
+- **Customer & Supplier Khata:** Track customer credit (*udhaar*) balances, record repayments, and manage wholesale supplier payables separately.
+- **Expenses & Real-Time Reports:** Record shop expenses and view live daily/weekly summaries, revenue, profit insights, and 30-day rolling conversation history.
+- **Safety Guardrails & Offline Resilience:** AI acts strictly as a read-only JSON intent parser; negative stock is blocked, transactions ≥ ₹5,000 require explicit confirmation, and offline commands queue in browser `IndexedDB` for FIFO sync.
+
+---
+
 ## Architecture Highlights
 
 - **Frontend:** Next.js 15 (App Router), React, TypeScript, Tailwind CSS, `MediaRecorder` + Web Audio `AnalyserNode`, `SpeechSynthesis` TTS (with instant voice barge-in), `IndexedDB` FIFO offline queue.
@@ -26,42 +37,5 @@ docker compose up --build
 Then open **http://localhost:3000** (and backend health at **http://localhost:8000/api/v1/health**).
 
 - Works out of the box **without** creating a `.env` file or setting any API/database keys.
-- Use **Sign In → 1-Click Evaluator Login** (or type commands directly in the Voice Operations Console) to explore seeded inventory, sales, khata, expenses, reports, and voice workflows.
-- Optional: Copy `.env.example` to `.env` and fill in your Supabase, Gemini, and Groq keys before running `docker compose up --build` to connect live cloud services.
-
----
-
-## Quick Setup Guide (Local Dev)
-
-### 1. Apply Supabase SQL Migrations
-In your Supabase Dashboard → **SQL Editor**, run these 4 migration files in exact order:
-1. [001_schema.sql](file:///c:/Users/nitin/OneDrive/Documents/cue/backend/app/db/migrations/001_schema.sql)
-2. [002_rls_and_security.sql](file:///c:/Users/nitin/OneDrive/Documents/cue/backend/app/db/migrations/002_rls_and_security.sql)
-3. [003_atomic_rpcs.sql](file:///c:/Users/nitin/OneDrive/Documents/cue/backend/app/db/migrations/003_atomic_rpcs.sql)
-4. [004_seed_plans.sql](file:///c:/Users/nitin/OneDrive/Documents/cue/backend/app/db/migrations/004_seed_plans.sql)
-
-### 2. Configure Environment Files
-Copy `backend/.env.example` → `backend/.env` and `frontend/.env.local.example` → `frontend/.env.local`, filling in your Supabase, Gemini, and Groq keys (`.env` and `.env.local` are strictly git-ignored).
-
-### 3. Start Backend (FastAPI)
-```bash
-cd backend
-.\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
-```
-
-### 4. Start Frontend (Next.js)
-```bash
-cd frontend
-npm run dev
-```
-
-Open **http://localhost:3000**, sign up at `/login`, choose **Free Pilot** at `/onboarding` to seed your store, and start speaking!
-
----
-
-## Automated Tests
-
-```bash
-cd backend
-.\.venv\Scripts\pytest.exe -v
-```
+- Use **Sign In → 1-Click Evaluator Login** to explore the pre-seeded store with live Supabase, Gemini, and Groq integration.
+- Optional: Copy `.env.example` to `.env` and fill in your Supabase, Gemini, and Groq keys before running `docker compose up --build` to connect your own cloud instances.

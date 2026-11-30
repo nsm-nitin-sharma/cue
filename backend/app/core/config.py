@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     SUPABASE_ANON_KEY: str = ""
     SUPABASE_SERVICE_ROLE_KEY: str = ""
 
+    # Dedicated 1-Click Evaluator Account (optional override; auto-derived if password unset)
+    EVALUATOR_EMAIL: str = "evaluator@cue.orderdash.in"
+    EVALUATOR_PASSWORD: str = ""
+
     # AI & Speech (Free Tier Split)
     LLM_PROVIDER: str = "gemini"
     GEMINI_API_KEY: str = ""

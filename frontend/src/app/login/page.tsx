@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShieldCheck, Mail, Lock, Sparkles, ArrowRight } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { fetchWorkspaceBootstrap } from "@/lib/api";
+import { fetchWorkspaceBootstrap, loginAsEvaluatorRemote } from "@/lib/api";
 import { CueLogo } from "@/components/ui/CueLogo";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 
@@ -125,7 +125,25 @@ export default function LoginPage() {
     }
   };
 
-  const handleEvaluatorLogin = () => {
+  const handleEvaluatorLogin = async () => {
+    setMessage(null);
+    setLoading(true);
+    try {
+      if (supabase && isSupabaseConfigured) {
+        const session = await loginAsEvaluatorRemote();
+        const { error } = await supabase.auth.setSession({
+          access_token: session.access_token,
+          refresh_token: session.refresh_token,
+        });
+        if (error) throw error;
+        router.replace("/");
+        return;
+      }
+    } catch {
+      // Fall back to local demo preview when offline or backend/Supabase is unconfigured
+    } finally {
+      setLoading(false);
+    }
     enableDemoPreview();
     router.replace("/");
   };

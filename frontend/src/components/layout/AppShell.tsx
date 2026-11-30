@@ -107,12 +107,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     confirmPendingHighValue,
     cancelPendingHighValue,
     isLiveBackend,
+    authReady,
     authUser,
     needsOnboarding,
     isDemoMode,
+    evaluatorAiReady,
     signOut,
     deleteAccount,
   } = useCueWorkspace();
+
+  useEffect(() => {
+    if (!authReady) return;
+    if (!authUser && !isDemoMode && !isLiveBackend) {
+      router.replace("/login");
+    }
+  }, [authReady, authUser, isDemoMode, isLiveBackend, router]);
 
   const swipeCooldownUntilRef = useRef<number>(0);
   const wheelAccRef = useRef<{ x: number; y: number; timer: number | null }>({ x: 0, y: 0, timer: null });
@@ -259,6 +268,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const tierLabel =
     store.tier === "free" ? "Free" : store.tier === "growth" ? "Growth" : "Pro";
   const isAtelier = uiTheme === "atelier";
+  const isEvaluatorAi = isDemoMode && evaluatorAiReady === true;
+
+  if (!authReady || (!authUser && !isDemoMode && !isLiveBackend)) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-paper text-ink-muted text-xs font-mono">
+        Redirecting to sign in...
+      </div>
+    );
+  }
 
   return (
     <div
@@ -282,10 +300,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="h-3 w-px bg-rule hidden sm:inline" />
               <span
                 className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-sage"
-                title={isLiveBackend ? "Live Cloud Store" : "Local Mode"}
+                title={
+                  isLiveBackend
+                    ? "Live Cloud Store"
+                    : isEvaluatorAi
+                      ? "Evaluator Mode · Live Groq Whisper & Gemini AI"
+                      : "Local Mode"
+                }
               >
-                <span className={`w-1.5 h-1.5 rounded-full ${isLiveBackend ? "bg-sage animate-pulse" : "bg-ochre"}`} />
-                {isLiveBackend ? "Live" : isDemoMode ? "Demo" : "Local"}
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isLiveBackend || isEvaluatorAi ? "bg-sage animate-pulse" : "bg-ochre"
+                  }`}
+                />
+                {isLiveBackend
+                  ? "Live"
+                  : isEvaluatorAi
+                    ? "Live AI · Gemini + Groq"
+                    : isDemoMode
+                      ? "Demo · Fallback"
+                      : "Local"}
               </span>
             </div>
 
@@ -427,10 +461,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* 1. Separate Status Pill */}
           <span
             className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono bg-paper border border-rule text-ink-secondary"
-            title={isLiveBackend ? "Connected to Live Cloud Store" : "Local Mode — Sign in for Live AI"}
+            title={
+              isLiveBackend
+                ? "Connected to Live Cloud Store"
+                : isEvaluatorAi
+                  ? "Evaluator Mode · Live Groq Whisper & Gemini AI"
+                  : "Local Mode — Sign in for Live AI"
+            }
           >
-            <span className={`w-1.5 h-1.5 rounded-full ${isLiveBackend ? "bg-sage animate-pulse" : "bg-ochre"}`} />
-            <span>{isLiveBackend ? "Live" : isDemoMode ? "Demo" : "Local"}</span>
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                isLiveBackend || isEvaluatorAi ? "bg-sage animate-pulse" : "bg-ochre"
+              }`}
+            />
+            <span>
+              {isLiveBackend
+                ? "Live"
+                : isEvaluatorAi
+                  ? "Live AI · Gemini + Groq"
+                  : isDemoMode
+                    ? "Demo · Fallback"
+                    : "Local"}
+            </span>
           </span>
 
           {/* 2. Separate Today Sales Pill */}

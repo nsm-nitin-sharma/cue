@@ -56,6 +56,8 @@ export async function checkBackendHealth(): Promise<{
   stt_provider: string;
   llm_provider: string;
   database_schema_ready: boolean;
+  llm_configured?: boolean;
+  stt_configured?: boolean;
 }> {
   return apiFetch("/health");
 }
@@ -267,5 +269,90 @@ export async function updateExpenseRemote(
   return apiFetch<Record<string, unknown>>(`/expenses/${encodeURIComponent(expenseId)}`, {
     method: "PATCH",
     body: JSON.stringify(payload),
+  });
+}
+
+export interface EvaluatorOperationItem {
+  intent: string;
+  product_query?: string | null;
+  new_name?: string | null;
+  customer_query?: string | null;
+  quantity?: number | null;
+  unit?: string | null;
+  price_hint?: number | null;
+  unit_price?: number | null;
+  cost_price?: number | null;
+  selling_price?: number | null;
+  total_amount?: number | null;
+  paid_amount?: number | null;
+  payment_method?: "cash" | "upi" | "bank" | "credit" | null;
+  payment_status?: "paid" | "credit" | "partial" | null;
+  expense_category?: string | null;
+  description?: string | null;
+  query_topic?: string | null;
+  relative_date?: string | null;
+  is_affirmative?: boolean | null;
+  is_negative?: boolean | null;
+  notes?: string | null;
+}
+
+export interface EvaluatorParseResponse {
+  blocked: boolean;
+  reason: string | null;
+  llm_provider: string;
+  llm_configured: boolean;
+  proposal: {
+    detected_language: LanguageMode;
+    confidence: number;
+    has_ambiguity_or_noise_conflict: boolean;
+    clarification_question: string | null;
+    operations: EvaluatorOperationItem[];
+  } | null;
+}
+
+export async function transcribeEvaluatorAudio(
+  audioBlob: Blob,
+  language: LanguageMode,
+  vocabHints: string[] = []
+): Promise<{
+  text: string;
+  detected_language: string;
+  confidence: number;
+  provider: string;
+  is_unclear: boolean;
+}> {
+  const form = new FormData();
+  const ext = audioBlob.type.includes("mp4") ? "m4a" : audioBlob.type.includes("ogg") ? "ogg" : "webm";
+  form.append("audio", audioBlob, `recording.${ext}`);
+  form.append("language", language);
+  form.append("vocab_hints", JSON.stringify(vocabHints.slice(0, 20)));
+
+  return apiFetch("/evaluator/transcribe", {
+    method: "POST",
+    body: form,
+  });
+}
+
+export async function parseEvaluatorCommand(payload: {
+  text: string;
+  language: LanguageMode;
+  context_summary?: Record<string, unknown>;
+  catalog_hints?: Record<string, unknown>[];
+  customer_hints?: Record<string, unknown>[];
+}): Promise<EvaluatorParseResponse> {
+  return apiFetch<EvaluatorParseResponse>("/evaluator/parse", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function loginAsEvaluatorRemote(): Promise<{
+  access_token: string;
+  refresh_token: string;
+  email: string;
+  business_id: string;
+}> {
+  return apiFetch("/evaluator/login", {
+    method: "POST",
   });
 }
