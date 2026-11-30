@@ -20,14 +20,7 @@ export function CueLogo({ size = "md", subtitle }: CueLogoProps) {
       <span
         className={`relative inline-flex items-baseline font-bold tracking-[-0.05em] text-ink ${textSize} leading-none`}
       >
-        <span>Cu</span>
-        <span className="relative inline-block">
-          e
-          <span
-            aria-hidden="true"
-            className="absolute -right-2 top-0.5 w-1.5 h-1.5 rounded-full bg-vermilion ring-2 ring-vermilion/25 group-hover:scale-125 transition-transform"
-          />
-        </span>
+        Cue
       </span>
       {subtitle && (
         <span className="ml-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-ink-muted">
