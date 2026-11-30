@@ -56,6 +56,8 @@ export async function checkBackendHealth(): Promise<{
   stt_provider: string;
   llm_provider: string;
   database_schema_ready: boolean;
+  llm_configured?: boolean;
+  stt_configured?: boolean;
 }> {
   return apiFetch("/health");
 }

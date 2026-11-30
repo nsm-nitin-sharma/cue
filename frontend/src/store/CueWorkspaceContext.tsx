@@ -15,6 +15,7 @@ import {
   addManualExpenseRemote,
   addManualProductRemote,
   archiveProductRemote,
+  checkBackendHealth,
   clearUnusedCatalogRemote,
   confirmTier3Remote,
   createProductFromPopupRemote,
@@ -122,9 +123,11 @@ interface CueWorkspaceContextValue {
   confirmPendingHighValue: () => void;
   cancelPendingHighValue: () => void;
   isLiveBackend: boolean;
+  authReady: boolean;
   authUser: { id: string; email: string; name: string } | null;
   needsOnboarding: boolean;
   isDemoMode: boolean;
+  evaluatorAiReady: boolean | null;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   refreshWorkspace: () => Promise<void>;
@@ -405,9 +408,11 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null);
   const [pendingFlow, setPendingFlow] = useState<PendingFlowState>(null);
   const [isLiveBackend, setIsLiveBackend] = useState<boolean>(false);
+  const [authReady, setAuthReady] = useState<boolean>(false);
   const [authUser, setAuthUser] = useState<{ id: string; email: string; name: string } | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState<boolean>(false);
   const [isDemoMode, setIsDemoMode] = useState<boolean>(false);
+  const [evaluatorAiReady, setEvaluatorAiReady] = useState<boolean | null>(null);
 
   // Track last entity / operation in active day context for anaphora & corrections
   const [lastContext, setLastContext] = useState<{
@@ -462,23 +467,29 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const refreshLiveWorkspace = useCallback(async () => {
-    if (!supabase) return;
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData.session) {
-      setAuthUser(null);
-      setNeedsOnboarding(false);
-      setIsLiveBackend(false);
-      return;
-    }
-    const u = sessionData.session.user;
-    const displayName = String(
-      u.user_metadata?.full_name || u.user_metadata?.name || u.email || "Owner"
-    );
-    setAuthUser({ id: u.id, email: u.email ?? "", name: displayName });
+    try {
+      if (!supabase) return;
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        setAuthUser(null);
+        setNeedsOnboarding(false);
+        setIsLiveBackend(false);
+        return;
+      }
+      const u = sessionData.session.user;
+      const displayName = String(
+        u.user_metadata?.full_name || u.user_metadata?.name || u.email || "Owner"
+      );
+      setAuthUser({ id: u.id, email: u.email ?? "", name: displayName });
     try {
       const boot = (await fetchWorkspaceBootstrap()) as Record<string, unknown>;
       setNeedsOnboarding(false);
       setIsDemoMode(false);
+      try {
+        window.sessionStorage.removeItem("cue.evaluatorDemo");
+      } catch {
+        // ignore
+      }
       const biz = boot.business as Record<string, unknown> | undefined;
       const sub = boot.subscription as Record<string, unknown> | undefined;
       if (biz) {
@@ -681,6 +692,9 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
         setNeedsOnboarding(true);
       }
       setIsLiveBackend(false);
+    }
+    } finally {
+      setAuthReady(true);
     }
   }, [todayYmd]);
 
@@ -2960,6 +2974,14 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
 
   const enableDemoPreview = useCallback(() => {
     setIsDemoMode(true);
+    try {
+      window.sessionStorage.setItem("cue.evaluatorDemo", "1");
+    } catch {
+      // ignore storage errors
+    }
+    checkBackendHealth()
+      .then((h) => setEvaluatorAiReady(Boolean(h.llm_configured || h.stt_configured)))
+      .catch(() => setEvaluatorAiReady(false));
     setStore({
       name: "Sharma Kirana & General Store",
       ownerName: "Evaluator",
@@ -3072,6 +3094,17 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
     );
   }, [todayYmd]);
 
+  useEffect(() => {
+    if (!authReady || authUser || isLiveBackend || isDemoMode) return;
+    try {
+      if (window.sessionStorage.getItem("cue.evaluatorDemo") === "1") {
+        enableDemoPreview();
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [authReady, authUser, enableDemoPreview, isDemoMode, isLiveBackend]);
+
   const signOut = useCallback(async () => {
     if (supabase) {
       await supabase.auth.signOut();
@@ -3080,6 +3113,12 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
     setNeedsOnboarding(false);
     setIsLiveBackend(false);
     setIsDemoMode(false);
+    setEvaluatorAiReady(null);
+    try {
+      window.sessionStorage.removeItem("cue.evaluatorDemo");
+    } catch {
+      // ignore storage errors
+    }
     setStore({
       name: "My Store",
       ownerName: "",
@@ -3477,9 +3516,11 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
         confirmPendingHighValue,
         cancelPendingHighValue,
         isLiveBackend,
+        authReady,
         authUser,
         needsOnboarding,
         isDemoMode,
+        evaluatorAiReady,
         signOut,
         deleteAccount,
         refreshWorkspace: refreshLiveWorkspace,
