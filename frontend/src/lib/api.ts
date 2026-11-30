@@ -345,3 +345,14 @@ export async function parseEvaluatorCommand(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export async function loginAsEvaluatorRemote(): Promise<{
+  access_token: string;
+  refresh_token: string;
+  email: string;
+  business_id: string;
+}> {
+  return apiFetch("/evaluator/login", {
+    method: "POST",
+  });
+}
