@@ -376,7 +376,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
 
   const [language, setLanguage] = useState<LanguageMode>("hinglish");
   const [mascot, setMascotState] = useState<MascotVariant>("fox");
-  const [uiTheme, setUiThemeState] = useState<UIThemeMode>("classic");
+  const [uiTheme, setUiThemeState] = useState<UIThemeMode>("atelier");
   const [ttsEnabled, setTtsEnabled] = useState<boolean>(true);
   const [isOffline, setIsOffline] = useState<boolean>(false);
   const [voicePhase, setVoicePhase] = useState<VoicePhase>("idle");
@@ -435,7 +435,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
         setUiThemeState(savedTheme);
         document.documentElement.dataset.uiTheme = savedTheme;
       } else {
-        document.documentElement.dataset.uiTheme = "classic";
+        document.documentElement.dataset.uiTheme = "atelier";
       }
     } catch {
       // Ignore storage access restrictions
