@@ -111,7 +111,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     isDemoMode,
     signOut,
     deleteAccount,
-    enableDemoPreview,
   } = useCueWorkspace();
 
   const swipeCooldownUntilRef = useRef<number>(0);
@@ -574,24 +573,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             Set Up Store
           </Link>
-        </div>
-      )}
-
-      {!authUser && !isDemoMode && (
-        <div className="px-4 sm:px-8 py-1.5 bg-paper-subtle border-b border-rule flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-secondary">
-          <span>Clean workspace ready. Sign in to connect your live AI store, or load sample kirana items to explore.</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={enableDemoPreview}
-              className="px-2.5 py-0.5 rounded border border-rule bg-paper-elevated hover:border-rule-strong text-ink font-medium"
-            >
-              Load Sample Items
-            </button>
-            <Link href="/login" className="text-vermilion font-medium hover:underline">
-              Sign In →
-            </Link>
-          </div>
         </div>
       )}
 
