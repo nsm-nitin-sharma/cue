@@ -26,42 +26,5 @@ docker compose up --build
 Then open **http://localhost:3000** (and backend health at **http://localhost:8000/api/v1/health**).
 
 - Works out of the box **without** creating a `.env` file or setting any API/database keys.
-- Use **Sign In → 1-Click Evaluator Login** (or type commands directly in the Voice Operations Console) to explore seeded inventory, sales, khata, expenses, reports, and voice workflows.
-- Optional: Copy `.env.example` to `.env` and fill in your Supabase, Gemini, and Groq keys before running `docker compose up --build` to connect live cloud services.
-
----
-
-## Quick Setup Guide (Local Dev)
-
-### 1. Apply Supabase SQL Migrations
-In your Supabase Dashboard → **SQL Editor**, run these 4 migration files in exact order:
-1. [001_schema.sql](file:///c:/Users/nitin/OneDrive/Documents/cue/backend/app/db/migrations/001_schema.sql)
-2. [002_rls_and_security.sql](file:///c:/Users/nitin/OneDrive/Documents/cue/backend/app/db/migrations/002_rls_and_security.sql)
-3. [003_atomic_rpcs.sql](file:///c:/Users/nitin/OneDrive/Documents/cue/backend/app/db/migrations/003_atomic_rpcs.sql)
-4. [004_seed_plans.sql](file:///c:/Users/nitin/OneDrive/Documents/cue/backend/app/db/migrations/004_seed_plans.sql)
-
-### 2. Configure Environment Files
-Copy `backend/.env.example` → `backend/.env` and `frontend/.env.local.example` → `frontend/.env.local`, filling in your Supabase, Gemini, and Groq keys (`.env` and `.env.local` are strictly git-ignored).
-
-### 3. Start Backend (FastAPI)
-```bash
-cd backend
-.\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
-```
-
-### 4. Start Frontend (Next.js)
-```bash
-cd frontend
-npm run dev
-```
-
-Open **http://localhost:3000**, sign up at `/login`, choose **Free Pilot** at `/onboarding` to seed your store, and start speaking!
-
----
-
-## Automated Tests
-
-```bash
-cd backend
-.\.venv\Scripts\pytest.exe -v
-```
+- Use **Sign In → 1-Click Evaluator Login** to explore the pre-seeded store with live Supabase, Gemini, and Groq integration.
+- Optional: Copy `.env.example` to `.env` and fill in your Supabase, Gemini, and Groq keys before running `docker compose up --build` to connect your own cloud instances.
