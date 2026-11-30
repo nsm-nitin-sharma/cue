@@ -20,15 +20,18 @@ import {
   createProductFromPopupRemote,
   deleteAccountRemote,
   fetchWorkspaceBootstrap,
+  parseEvaluatorCommand,
   recordCustomerPaymentRemote,
   recordSupplierPaymentRemote,
   reverseOperationRemote,
   sendTextCommandRemote,
   sendVoiceAudioTurn,
   syncOfflineBatchRemote,
+  transcribeEvaluatorAudio,
   updateCustomerRemote,
   updateExpenseRemote,
   updateProductRemote,
+  type EvaluatorOperationItem,
 } from "@/lib/api";
 import type {
   BaseUnit,
@@ -1697,6 +1700,283 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
         }
       }
 
+      if (
+        !isLiveBackend &&
+        isDemoMode &&
+        !isOffline &&
+        !opts?.fromOfflineSync &&
+        !pendingFlow &&
+        !newProductDraft &&
+        !pendingConfirmation
+      ) {
+        try {
+          setVoicePhase("validating");
+          setStatusMessage("Parsing with Gemini AI...");
+          const evalRes = await parseEvaluatorCommand({
+            text,
+            language,
+            context_summary: {
+              last_product_name: lastContext.productName,
+              last_quantity: lastContext.lastReceiveQty,
+            },
+            catalog_hints: products.slice(0, 25).map((p) => ({
+              id: p.id,
+              name: p.name,
+              unit: p.baseUnit,
+              selling_price: p.sellingPrice,
+              cost_price: p.costPrice,
+              stock: p.stock,
+              aliases: p.aliases,
+            })),
+            customer_hints: customers.slice(0, 15).map((c) => ({
+              id: c.id,
+              name: c.name,
+              balance: c.outstandingBalance,
+            })),
+          });
+
+          if (evalRes.blocked) {
+            const blockedMsg = evalRes.reason || "Blocked by Cue security policy.";
+            appendEntriesToDate(todayYmd, [
+              {
+                id: `blk-${opId}`,
+                role: "assistant",
+                content: blockedMsg,
+                timestamp: formatTimeIST(nowIso),
+                language,
+                operationId: opId,
+              },
+            ]);
+            setVoicePhase("blocked");
+            setStatusMessage("Blocked by Policy");
+            speakReply(blockedMsg, language, ttsEnabled);
+            return;
+          }
+
+          const proposal = evalRes.proposal;
+          if (proposal?.has_ambiguity_or_noise_conflict && proposal.clarification_question) {
+            appendEntriesToDate(todayYmd, [
+              {
+                id: `clar-${opId}`,
+                role: "assistant",
+                content: proposal.clarification_question,
+                timestamp: formatTimeIST(nowIso),
+                language,
+                operationId: opId,
+                clarification: { kind: "missing_slot", prompt: proposal.clarification_question },
+              },
+            ]);
+            setVoicePhase("clarifying");
+            setStatusMessage("Clarification Needed");
+            speakReply(proposal.clarification_question, language, ttsEnabled);
+            return;
+          }
+
+          if (evalRes.llm_configured && proposal && proposal.operations.length > 0) {
+            const findProd = (op: EvaluatorOperationItem): Product | undefined => {
+              const q = (op.product_query || "").trim().toLowerCase();
+              if (!q) return undefined;
+              const matches = products.filter((p) => {
+                const n = p.name.toLowerCase();
+                return (
+                  n === q ||
+                  n.includes(q) ||
+                  q.includes(n) ||
+                  p.aliases.some((a) => a.toLowerCase() === q || a.toLowerCase().includes(q))
+                );
+              });
+              if (matches.length === 1) return matches[0];
+              if (matches.length > 1 && op.price_hint != null) {
+                const byPrice = matches.filter((m) => m.sellingPrice === op.price_hint);
+                if (byPrice.length === 1) return byPrice[0];
+              }
+              return matches.length === 1 ? matches[0] : undefined;
+            };
+
+            const findCust = (qRaw?: string | null): Customer | undefined => {
+              const q = (qRaw || "").trim().toLowerCase();
+              if (!q) return undefined;
+              return customers.find((c) => {
+                const n = c.name.toLowerCase();
+                return n === q || n.includes(q) || q.includes(n);
+              });
+            };
+
+            let handledCount = 0;
+            for (let idx = 0; idx < proposal.operations.length; idx++) {
+              const op = proposal.operations[idx];
+              const subOpId = idx === 0 ? opId : `${opId}-${idx + 1}`;
+              const txDate = op.relative_date === "kal" || op.relative_date === "yesterday" ? yesterdayYmd : todayYmd;
+
+              if (op.intent === "record_sale") {
+                const prod = findProd(op);
+                const qty = Number(op.quantity ?? 1);
+                if (prod && qty > 0 && qty <= prod.stock) {
+                  const cust = findCust(op.customer_query);
+                  const isCredit = op.payment_status === "credit" || (!!cust && op.payment_status !== "paid");
+                  const unitPrice = Number(op.unit_price ?? prod.sellingPrice ?? 0);
+                  const total = Number((qty * unitPrice).toFixed(2));
+                  if (total >= 5000) {
+                    requestHighValueConfirm({
+                      operationId: subOpId,
+                      token: `tok-${subOpId}`,
+                      title: `Confirm High-Value Sale · ${formatINR(total)}`,
+                      description: `${qty} ${prod.baseUnit} ${prod.name}${cust ? ` (${cust.name})` : ""}`,
+                      amountINR: total,
+                      impactSummary: `${prod.name} stock will reduce by ${qty} ${prod.baseUnit}.`,
+                      payload: { product: prod, quantity: qty, unitPrice, paymentStatus: isCredit ? "credit" : "paid", customer: cust, transactionDate: txDate },
+                    });
+                    handledCount++;
+                    continue;
+                  }
+                  commitSale({
+                    product: prod,
+                    quantity: qty,
+                    unitPrice,
+                    paymentStatus: isCredit ? "credit" : "paid",
+                    customer: cust,
+                    transactionDate: txDate,
+                    operationId: subOpId,
+                  });
+                  handledCount++;
+                  continue;
+                }
+              } else if (op.intent === "inventory_receive") {
+                const prod = findProd(op);
+                const qty = Number(op.quantity ?? 0);
+                if (prod && qty > 0) {
+                  const unitCost = Number(op.cost_price ?? op.unit_price ?? prod.costPrice ?? 0);
+                  commitStockReceive({
+                    product: prod,
+                    quantity: qty,
+                    unitCost,
+                    transactionDate: txDate,
+                    operationId: subOpId,
+                    userText: text,
+                  });
+                  handledCount++;
+                  continue;
+                }
+              } else if (op.intent === "inventory_damage" || op.intent === "inventory_expiry") {
+                const prod = findProd(op);
+                const qty = Number(op.quantity ?? 0);
+                if (prod && qty > 0) {
+                  commitDamageOrExpiry({
+                    product: prod,
+                    quantity: qty,
+                    kind: op.intent === "inventory_expiry" ? "expiry" : "damage",
+                    transactionDate: txDate,
+                    operationId: subOpId,
+                  });
+                  handledCount++;
+                  continue;
+                }
+              } else if (op.intent === "record_expense") {
+                const amt = Number(op.total_amount ?? op.quantity ?? 0);
+                if (amt > 0) {
+                  const pm = op.payment_method === "upi" || op.payment_method === "bank" ? op.payment_method : "cash";
+                  commitExpense({
+                    category: op.expense_category || "Shop Expense",
+                    description: op.description || text,
+                    amount: amt,
+                    paymentMethod: pm,
+                    transactionDate: txDate,
+                    operationId: subOpId,
+                  });
+                  handledCount++;
+                  continue;
+                }
+              } else if (op.intent === "record_udhaar_credit" || op.intent === "record_customer_payment") {
+                const cust = findCust(op.customer_query);
+                const amt = Number(op.total_amount ?? op.paid_amount ?? op.quantity ?? 0);
+                if (cust && amt > 0) {
+                  const isPay = op.intent === "record_customer_payment";
+                  const nextBal = isPay
+                    ? Math.max(0, Number((cust.outstandingBalance - amt).toFixed(2)))
+                    : Number((cust.outstandingBalance + amt).toFixed(2));
+                  setCustomers((prev) =>
+                    prev.map((c) => (c.id === cust.id ? { ...c, outstandingBalance: nextBal } : c))
+                  );
+                  const reply = isPay
+                    ? `${cust.name} se ${formatINR(amt)} payment receive ho gayi. Naya baaki: ${formatINR(nextBal)}.`
+                    : `${cust.name} ke khate mein ${formatINR(amt)} udhaar likh diya. Kul baaki: ${formatINR(nextBal)}.`;
+                  appendEntriesToDate(todayYmd, [
+                    {
+                      id: `kh-${subOpId}`,
+                      role: "assistant",
+                      content: reply,
+                      timestamp: formatTimeIST(nowIso),
+                      language,
+                      operationId: subOpId,
+                      receipt: {
+                        id: `slip-kh-${subOpId}`,
+                        operationId: subOpId,
+                        kind: isPay ? "payment" : "sale",
+                        title: isPay ? `Payment Received · ${cust.name}` : `Udhaar Recorded · ${cust.name}`,
+                        subtitle: `Balance: ${formatINR(nextBal)}`,
+                        transactionDate: txDate,
+                        lines: [
+                          { label: isPay ? "Received" : "Added Credit", value: formatINR(amt), tone: isPay ? "sage" : "ochre" },
+                          { label: "New Balance", value: formatINR(nextBal), tone: "neutral" },
+                        ],
+                        status: "saved",
+                      },
+                    },
+                  ]);
+                  setVoicePhase("saved");
+                  setStatusMessage("Synced with Gemini AI");
+                  speakReply(reply, language, ttsEnabled);
+                  handledCount++;
+                  continue;
+                }
+              } else if (op.intent === "query_business") {
+                const prod = findProd(op);
+                const cust = findCust(op.customer_query);
+                let reply = "";
+                if (op.query_topic === "stock_check" && prod) {
+                  reply = `Inventory mein abhi ${prod.stock} ${prod.baseUnit} ${prod.name} available hain.`;
+                } else if (op.query_topic === "customer_balance" && cust) {
+                  reply = `${cust.name} ka kul baaki ${formatINR(cust.outstandingBalance)} hai.`;
+                } else if (op.query_topic === "pending_payments") {
+                  const due = customers.filter((c) => c.outstandingBalance > 0);
+                  const totalDue = due.reduce((s, c) => s + c.outstandingBalance, 0);
+                  reply = due.length
+                    ? `${due.length} customers ka kul ${formatINR(totalDue)} udhaar baki hai: ${due.map((c) => `${c.name} (${formatINR(c.outstandingBalance)})`).join(", ")}.`
+                    : "Kisi bhi customer par koi udhaar baki nahi hai.";
+                } else if (op.query_topic === "sales_summary") {
+                  const todaySales = sales.filter((s) => s.status === "active" && s.transactionDate === todayYmd);
+                  const sum = todaySales.reduce((acc, s) => acc + s.totalAmount, 0);
+                  reply = `Aaj abhi tak ${todaySales.length} sales hui hain, total ${formatINR(sum)}.`;
+                }
+                if (reply) {
+                  appendEntriesToDate(todayYmd, [
+                    {
+                      id: `q-${subOpId}`,
+                      role: "assistant",
+                      content: reply,
+                      timestamp: formatTimeIST(nowIso),
+                      language,
+                      operationId: subOpId,
+                    },
+                  ]);
+                  setVoicePhase("saved");
+                  setStatusMessage("Answered via Gemini AI");
+                  speakReply(reply, language, ttsEnabled);
+                  handledCount++;
+                  continue;
+                }
+              }
+            }
+
+            if (handledCount === proposal.operations.length) {
+              return;
+            }
+          }
+        } catch {
+          // Graceful fallback to local deterministic evaluator parser if backend is unreachable
+        }
+      }
+
       // Offline queueing into real IndexedDB
       if (isOffline && !opts?.fromOfflineSync) {
         const queued: QueuedVoiceCommand = {
@@ -3075,6 +3355,57 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
           setStatusMessage("Processing audio...");
           const res = await sendVoiceAudioTurn(audioBlob, opId, language);
           await applyRemoteTurnResult(res, { includeUserTranscript: true });
+          return;
+        } catch (err) {
+          if (fallbackTranscript && fallbackTranscript.trim()) {
+            await submitCommand(fallbackTranscript, { operationId: opId });
+            return;
+          }
+          const errMsg = err instanceof Error ? err.message : "Audio transcription failed";
+          appendEntriesToDate(todayYmd, [
+            {
+              id: `aerr-${opId}`,
+              role: "assistant",
+              content: `Audio error: ${errMsg}`,
+              timestamp: formatTimeIST(new Date().toISOString()),
+              language,
+            },
+          ]);
+          setVoicePhase("error");
+          setStatusMessage("Audio Retry Needed");
+          return;
+        }
+      }
+      if (!isLiveBackend && isDemoMode && !isOffline && audioBlob.size > 400) {
+        try {
+          setVoicePhase("transcribing");
+          setStatusMessage("Transcribing with Groq Whisper...");
+          const vocabHints = [
+            ...products.slice(0, 10).map((p) => p.name.split(" ").slice(0, 2).join(" ")),
+            ...customers.slice(0, 8).map((c) => c.name),
+          ];
+          const sttRes = await transcribeEvaluatorAudio(audioBlob, language, vocabHints);
+          if (!sttRes.is_unclear && sttRes.text.trim()) {
+            await submitCommand(sttRes.text.trim(), { operationId: opId });
+            return;
+          }
+          if (fallbackTranscript && fallbackTranscript.trim()) {
+            await submitCommand(fallbackTranscript, { operationId: opId });
+            return;
+          }
+          const retryMsg = "Awaaz clear nahi thi ya background noise zyada tha. Kripya dobara bolein.";
+          appendEntriesToDate(todayYmd, [
+            {
+              id: `retry-${opId}`,
+              role: "assistant",
+              content: retryMsg,
+              timestamp: formatTimeIST(new Date().toISOString()),
+              language,
+            },
+          ]);
+          setVoicePhase("clarifying");
+          setStatusMessage("Audio Retry Needed");
+          speakReply(retryMsg, language, ttsEnabled);
           return;
         } catch (err) {
           if (fallbackTranscript && fallbackTranscript.trim()) {

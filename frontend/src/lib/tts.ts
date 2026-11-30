@@ -100,15 +100,17 @@ export async function speakReply(
       const { data } = await supabase.auth.getSession();
       token = data.session?.access_token;
     }
-    if (token && navigator.onLine) {
+    if (navigator.onLine) {
       const controller = new AbortController();
       activeController = controller;
-      const resp = await fetch(`${API_BASE}/voice/tts`, {
+      const endpoint = token ? `${API_BASE}/voice/tts` : `${API_BASE}/evaluator/tts`;
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
+      const resp = await fetch(endpoint, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers,
         body: JSON.stringify({ text, language }),
         signal: controller.signal,
       });
