@@ -23,21 +23,28 @@ import {
   Store,
   Trash2,
   UserCheck,
+  Package,
+  ReceiptText,
+  Users,
+  Wallet,
+  BarChart3,
+  Sparkles,
 } from "lucide-react";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import { formatINR } from "@/lib/format";
 import { StatusPill, ConfirmDrawer } from "@/components/ui/LedgerPrimitives";
+import { CueLogo } from "@/components/ui/CueLogo";
 import { NewEntityPopup } from "@/features/voice/NewEntityPopup";
 import { CueMascot, MASCOT_CATALOG } from "@/features/voice/CueMascot";
-import type { LanguageMode } from "@/types/cue";
+import type { LanguageMode, UIThemeMode } from "@/types/cue";
 
 const NAV_TABS = [
-  { href: "/", label: "Voice" },
-  { href: "/inventory", label: "Inventory" },
-  { href: "/sales", label: "Sales" },
-  { href: "/customers", label: "Khata" },
-  { href: "/expenses", label: "Expenses" },
-  { href: "/reports", label: "Reports" },
+  { href: "/", label: "Voice", icon: Mic },
+  { href: "/inventory", label: "Inventory", icon: Package },
+  { href: "/sales", label: "Sales", icon: ReceiptText },
+  { href: "/customers", label: "Khata", icon: Users },
+  { href: "/expenses", label: "Expenses", icon: Wallet },
+  { href: "/reports", label: "Reports", icon: BarChart3 },
 ];
 
 let pendingTabDirection: "next" | "prev" | "none" = "none";
@@ -80,6 +87,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setLanguage,
     mascot,
     setMascot,
+    uiTheme,
+    setUiTheme,
     ttsEnabled,
     setTtsEnabled,
     isOffline,
@@ -103,7 +112,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     isDemoMode,
     signOut,
     deleteAccount,
-    enableDemoPreview,
   } = useCueWorkspace();
 
   const swipeCooldownUntilRef = useRef<number>(0);
@@ -250,18 +258,122 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const tierLabel =
     store.tier === "free" ? "Free" : store.tier === "growth" ? "Growth" : "Pro";
+  const isAtelier = uiTheme === "atelier";
 
   return (
-    <div className="h-screen overflow-hidden flex flex-col bg-paper text-ink relative">
-      {/* Precision Institutional Top Bar */}
-      <header className="sticky top-0 z-30 h-14 px-4 sm:px-8 flex items-center justify-between gap-4 bg-paper-elevated/95 backdrop-blur-md border-b border-rule">
+    <div
+      className={`h-screen overflow-hidden flex flex-col bg-paper text-ink relative ${
+        isAtelier ? "atelier-canvas-bg" : ""
+      }`}
+    >
+      {/* ATELIER PAPER — Bespoke Floating Editorial Strip (Light, Airy, Numbered Index) */}
+      {isAtelier && (
+        <header className="sticky top-0 z-30 px-4 sm:px-8 pt-3 pb-2 flex items-center justify-between gap-3">
+          {/* Left: Tactile Store Stamp & History Trigger */}
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-paper-elevated/95 border border-rule shadow-slip backdrop-blur-md">
+              <Link href="/" className="inline-flex items-center gap-2 shrink-0 group">
+                <CueLogo size="sm" />
+              </Link>
+              <span className="h-3 w-px bg-rule hidden sm:inline" />
+              <span className="text-xs font-medium tracking-tight text-ink-secondary truncate max-w-[140px]">
+                {store.name}
+              </span>
+              <span className="h-3 w-px bg-rule hidden sm:inline" />
+              <span
+                className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-sage"
+                title={isLiveBackend ? "Live Cloud Store" : "Local Mode"}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${isLiveBackend ? "bg-sage animate-pulse" : "bg-ochre"}`} />
+                {isLiveBackend ? "Live" : isDemoMode ? "Demo" : "Local"}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-paper-elevated/85 border border-rule hover:border-vermilion/40 text-ink-secondary hover:text-ink shadow-slip transition-all"
+              title="Open 30-day ledger history"
+            >
+              <CalendarDays className="w-3.5 h-3.5 text-vermilion" />
+              <span className="font-medium text-ink">{activeConversation.label}</span>
+              <span className="font-mono text-[10px] text-ink-muted">{activeConversation.date.slice(5)}</span>
+            </button>
+          </div>
+
+          {/* Center: Floating Numbered Editorial Index */}
+          <nav className="hidden md:flex items-center gap-0.5 p-1 rounded-full bg-paper-subtle/85 border border-rule shadow-slip backdrop-blur-md">
+            {NAV_TABS.map((tab, idx) => {
+              const active = pathname === tab.href;
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  onClick={() => prepareTabDirection(idx)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all duration-200 ${
+                    active
+                      ? "bg-paper-elevated text-ink shadow-sm border border-rule-strong"
+                      : "text-ink-secondary hover:text-ink border border-transparent"
+                  }`}
+                >
+                  <span className={`font-mono text-[9px] ${active ? "text-vermilion font-bold" : "text-ink-faint"}`}>
+                    0{idx + 1}
+                  </span>
+                  <span>{tab.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Right: Live Today Ticker & Settings */}
+          <div className="flex items-center gap-2">
+            {(isOffline || offlineQueue.length > 0) && (
+              <button
+                type="button"
+                onClick={() => setRegisterOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium bg-ochre-soft text-ochre border border-ochre/25"
+              >
+                <WifiOff className="w-3 h-3" />
+                <span>{offlineQueue.length}</span>
+              </button>
+            )}
+            <Link
+              href="/sales"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-paper-elevated/95 border border-rule hover:border-vermilion/40 shadow-slip transition-colors"
+              title="View Sales Ledger"
+            >
+              <span className="hidden lg:inline text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                Today
+              </span>
+              <span className="font-mono tabular-nums font-semibold text-ink">
+                {formatINR(todayStats.salesTotal)}
+              </span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setRegisterOpen(true)}
+              className="w-8 h-8 rounded-full flex items-center justify-center bg-paper-elevated/95 border border-rule hover:border-ink text-ink-secondary hover:text-ink shadow-slip transition-colors"
+              title="Store Settings & UI Experience"
+              aria-label="Open settings"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </header>
+      )}
+
+      {/* Main Column Wrapper */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 relative">
+      {/* Precision Institutional Top Bar (Classic Mode Only) */}
+      <header
+        className={`sticky top-0 z-30 h-14 px-4 sm:px-8 items-center justify-between gap-4 bg-paper-elevated/95 backdrop-blur-md border-b border-rule ${
+          isAtelier ? "hidden" : "flex"
+        }`}
+      >
         {/* Left: Monogram + Business + Active Day */}
         <div className="flex items-center gap-3 min-w-0">
-          <Link href="/" className="flex items-center gap-2 shrink-0 group">
-            <span className="w-6 h-6 rounded-md bg-ink text-white flex items-center justify-center text-[11px] font-mono font-semibold tracking-tight group-hover:bg-vermilion transition-colors">
-              C
-            </span>
-            <span className="text-sm font-semibold tracking-tight text-ink">Cue</span>
+          <Link href="/" className="flex items-center shrink-0">
+            <CueLogo size="md" />
           </Link>
 
           <span className="text-rule-strong hidden sm:inline">/</span>
@@ -341,7 +453,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           {/* 3. Store & Account Popover Pill */}
-          {authUser ? (
+          {authUser || isDemoMode ? (
             <div className="relative">
               <button
                 type="button"
@@ -393,8 +505,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <UserCheck className="w-3 h-3 text-sage shrink-0" />
                     <span>Signed in as</span>
                   </div>
-                  <p className="text-xs font-medium text-ink truncate">{authUser.name}</p>
-                  {authUser.email && authUser.email !== authUser.name && (
+                  <p className="text-xs font-medium text-ink truncate">{authUser?.name ?? "Evaluator (Demo Store)"}</p>
+                  {authUser?.email && authUser.email !== authUser.name && (
                     <p className="text-[11px] font-mono text-ink-muted truncate">{authUser.email}</p>
                   )}
                 </div>
@@ -463,24 +575,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {!authUser && !isDemoMode && (
-        <div className="px-4 sm:px-8 py-1.5 bg-paper-subtle border-b border-rule flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-secondary">
-          <span>Clean workspace ready. Sign in to connect your live AI store, or load sample kirana items to explore.</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={enableDemoPreview}
-              className="px-2.5 py-0.5 rounded border border-rule bg-paper-elevated hover:border-rule-strong text-ink font-medium"
-            >
-              Load Sample Items
-            </button>
-            <Link href="/login" className="text-vermilion font-medium hover:underline">
-              Sign In →
-            </Link>
-          </div>
-        </div>
-      )}
-
       {/* Mobile Compact Route Strip */}
       <div className="md:hidden flex items-center gap-1 px-4 py-2 overflow-x-auto no-scrollbar border-b border-rule bg-paper-elevated">
         {NAV_TABS.map((tab, idx) => {
@@ -536,13 +630,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link
           href="/"
           onClick={() => prepareTabDirection(0)}
-          className="fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-ink hover:bg-vermilion text-white shadow-orb transition-colors"
+          className="fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-ink hover:bg-vermilion text-paper-elevated shadow-orb transition-colors"
           title="Return to Voice Console"
         >
           <Mic className="w-4 h-4" />
           <span className="text-xs font-medium tracking-tight">Voice Console</span>
         </Link>
       )}
+      </div>
 
       {/* Slide-Over Drawer 1: 30-Day Daily Ledger History (Smooth Open & Close) */}
       <div
@@ -670,6 +765,77 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {/* Controls */}
               <div className="space-y-2.5">
                 <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  UI Experience
+                </p>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      {
+                        id: "classic",
+                        name: "Warm Ledger",
+                        subtitle: "Classic light · Top bar",
+                        swatchBg: "bg-[#F7F8FA] border-[#D0D5DD]",
+                        swatchBar: "bg-[#0F172A]",
+                        swatchAccent: "bg-[#1D4ED8]",
+                      },
+                      {
+                        id: "atelier",
+                        name: "Atelier Paper",
+                        subtitle: "Warm linen · Split desk",
+                        swatchBg: "bg-[#F4F1EA] border-[#DDD6C8]",
+                        swatchBar: "bg-[#FCFBF7]",
+                        swatchAccent: "bg-[#C2410C]",
+                      },
+                    ] as {
+                      id: UIThemeMode;
+                      name: string;
+                      subtitle: string;
+                      swatchBg: string;
+                      swatchBar: string;
+                      swatchAccent: string;
+                    }[]
+                  ).map((opt) => {
+                    const active = uiTheme === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setUiTheme(opt.id)}
+                        aria-pressed={active}
+                        className={`flex flex-col gap-2 p-2.5 rounded-xl border text-left transition-all ${
+                          active
+                            ? "bg-paper border-vermilion shadow-slip ring-1 ring-vermilion/30"
+                            : "bg-paper-subtle/60 border-rule hover:border-rule-strong"
+                        }`}
+                      >
+                        <div className={`w-full h-9 rounded-lg border overflow-hidden flex ${opt.swatchBg}`}>
+                          {opt.id === "classic" ? (
+                            <div className="w-full flex flex-col">
+                              <div className={`h-2.5 w-full ${opt.swatchBar}`} />
+                              <div className="flex-1 flex items-center justify-center">
+                                <span className={`w-2.5 h-2.5 rounded-full ${opt.swatchAccent}`} />
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="w-full flex">
+                              <div className={`w-4 h-full border-r border-white/10 ${opt.swatchBar}`} />
+                              <div className="flex-1 flex items-center justify-center">
+                                <span className={`w-2.5 h-2.5 rounded-full ${opt.swatchAccent}`} />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-ink truncate">{opt.name}</p>
+                          <p className="text-[10px] text-ink-muted truncate">{opt.subtitle}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted pt-2">
                   Voice &amp; Network Policy
                 </p>
 
@@ -804,10 +970,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     }}
                   />
                 </div>
-                <p className="text-[11px] text-ink-muted flex items-center gap-1.5 pt-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-sage shrink-0" />
-                  Parser-only AI · Negative stock blocked · ≥ ₹5,000 gated
-                </p>
               </div>
 
               {authUser && (
@@ -886,7 +1048,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Crown className="w-3.5 h-3.5 text-ochre" />
                 Plans ({tierLabel})
               </Link>
-              {authUser ? (
+              {authUser || isDemoMode ? (
                 <button
                   type="button"
                   onClick={() => {

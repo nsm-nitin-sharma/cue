@@ -41,6 +41,7 @@ import type {
   InventoryMovement,
   LanguageMode,
   MascotVariant,
+  UIThemeMode,
   NewProductDraft,
   PendingConfirmation,
   Product,
@@ -88,6 +89,8 @@ interface CueWorkspaceContextValue {
   setLanguage: (lang: LanguageMode) => void;
   mascot: MascotVariant;
   setMascot: (variant: MascotVariant) => void;
+  uiTheme: UIThemeMode;
+  setUiTheme: (theme: UIThemeMode) => void;
   ttsEnabled: boolean;
   setTtsEnabled: (enabled: boolean) => void;
   isOffline: boolean;
@@ -370,6 +373,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
 
   const [language, setLanguage] = useState<LanguageMode>("hinglish");
   const [mascot, setMascotState] = useState<MascotVariant>("fox");
+  const [uiTheme, setUiThemeState] = useState<UIThemeMode>("classic");
   const [ttsEnabled, setTtsEnabled] = useState<boolean>(true);
   const [isOffline, setIsOffline] = useState<boolean>(false);
   const [voicePhase, setVoicePhase] = useState<VoicePhase>("idle");
@@ -423,6 +427,13 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
       ) {
         setMascotState(savedMascot);
       }
+      const savedTheme = window.localStorage.getItem("cue.uiTheme");
+      if (savedTheme === "classic" || savedTheme === "atelier") {
+        setUiThemeState(savedTheme);
+        document.documentElement.dataset.uiTheme = savedTheme;
+      } else {
+        document.documentElement.dataset.uiTheme = "classic";
+      }
     } catch {
       // Ignore storage access restrictions
     }
@@ -432,6 +443,16 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
     setMascotState(variant);
     try {
       window.localStorage.setItem("cue.mascotVariant", variant);
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }, []);
+
+  const setUiTheme = useCallback((theme: UIThemeMode) => {
+    setUiThemeState(theme);
+    try {
+      document.documentElement.dataset.uiTheme = theme;
+      window.localStorage.setItem("cue.uiTheme", theme);
     } catch {
       // Ignore storage access restrictions
     }
@@ -2661,7 +2682,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
     setIsDemoMode(true);
     setStore({
       name: "Sharma Kirana & General Store",
-      ownerName: "Demo Owner",
+      ownerName: "Evaluator",
       city: "Jaipur, RJ",
       timezone: "Asia/Kolkata",
       tier: "free",
@@ -2670,7 +2691,106 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
     });
     setProducts(INITIAL_PRODUCTS);
     setCustomers(INITIAL_CUSTOMERS);
-  }, []);
+    const nowIso = new Date().toISOString();
+    setSales((prev) =>
+      prev.length > 0
+        ? prev
+        : [
+            {
+              id: "demo-sale-1",
+              customerName: "Walk-in Customer",
+              items: [
+                {
+                  productId: "prod-maggi-70",
+                  productName: "Maggi Masala 70g",
+                  quantity: 4,
+                  unit: "packet",
+                  unitPrice: 14,
+                  lineTotal: 56,
+                },
+              ],
+              totalAmount: 56,
+              paidAmount: 56,
+              paymentStatus: "paid",
+              status: "active",
+              transactionDate: todayYmd,
+              operationId: "demo-op-sale-1",
+              notes: "Cash sale",
+              createdAt: nowIso,
+            },
+            {
+              id: "demo-sale-2",
+              customerId: "cust-ramesh-g",
+              customerName: "Ramesh Gupta",
+              items: [
+                {
+                  productId: "prod-coca-750",
+                  productName: "Coca-Cola 750ml",
+                  quantity: 2,
+                  unit: "piece",
+                  unitPrice: 40,
+                  lineTotal: 80,
+                },
+              ],
+              totalAmount: 80,
+              paidAmount: 0,
+              paymentStatus: "credit",
+              status: "active",
+              transactionDate: todayYmd,
+              operationId: "demo-op-sale-2",
+              notes: "Udhaar · Ramesh Gupta",
+              createdAt: nowIso,
+            },
+          ]
+    );
+    setExpenses((prev) =>
+      prev.length > 0
+        ? prev
+        : [
+            {
+              id: "demo-exp-1",
+              category: "Utilities",
+              description: "Shop counter electricity & chai",
+              amount: 180,
+              paymentMethod: "cash",
+              status: "active",
+              transactionDate: todayYmd,
+              operationId: "demo-op-exp-1",
+              createdAt: nowIso,
+            },
+          ]
+    );
+    setMovements((prev) =>
+      prev.length > 0
+        ? prev
+        : [
+            {
+              id: "demo-mv-1",
+              productId: "prod-maggi-70",
+              productName: "Maggi Masala 70g",
+              movementType: "sale",
+              quantityDelta: -4,
+              unit: "packet",
+              notes: "Cash sale",
+              transactionDate: todayYmd,
+              operationId: "demo-op-sale-1",
+              createdAt: nowIso,
+            },
+            {
+              id: "demo-mv-2",
+              productId: "prod-coca-750",
+              productName: "Coca-Cola 750ml",
+              movementType: "sale",
+              quantityDelta: -2,
+              unit: "piece",
+              notes: "Udhaar · Ramesh Gupta",
+              transactionDate: todayYmd,
+              operationId: "demo-op-sale-2",
+              createdAt: nowIso,
+            },
+          ]
+    );
+  }, [todayYmd]);
 
   const signOut = useCallback(async () => {
     if (supabase) {
@@ -2996,6 +3116,8 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
         setLanguage,
         mascot,
         setMascot,
+        uiTheme,
+        setUiTheme,
         ttsEnabled,
         setTtsEnabled,
         isOffline,

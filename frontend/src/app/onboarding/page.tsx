@@ -7,6 +7,7 @@ import { Check, ArrowRight, Store, Loader2 } from "lucide-react";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import { fetchWorkspaceBootstrap, onboardStoreRemote } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
+import { CueLogo } from "@/components/ui/CueLogo";
 import type { SubscriptionTierCode } from "@/types/cue";
 
 const PLANS: {
@@ -140,11 +141,8 @@ export default function OnboardingPage() {
     <div className="min-h-screen bg-paper py-8 px-4 sm:px-8">
       <div className="max-w-5xl mx-auto space-y-8">
         <header className="flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-md bg-ink text-white flex items-center justify-center font-mono font-semibold text-xs">
-              C
-            </div>
-            <span className="font-semibold text-sm tracking-tight text-ink">Cue</span>
+          <Link href="/" className="flex items-center">
+            <CueLogo size="md" />
           </Link>
           <Link
             href="/"

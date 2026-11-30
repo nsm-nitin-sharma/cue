@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, Keyboard, ArrowUp, X } from "lucide-react";
+import { Mic, Keyboard, ArrowUp, X, AudioLines } from "lucide-react";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import { StatusPill } from "@/components/ui/LedgerPrimitives";
 import { stopSpeaking } from "@/lib/tts";
@@ -12,7 +12,8 @@ interface SpeechRecognitionAlternativeLike {
 }
 interface SpeechRecognitionResultLike {
   isFinal: boolean;
-  0: SpeechRecognitionAlternativeLike;
+  length?: number;
+  [index: number]: SpeechRecognitionAlternativeLike;
 }
 interface SpeechRecognitionEventLike {
   results: ArrayLike<SpeechRecognitionResultLike>;
@@ -21,8 +22,9 @@ interface SpeechRecognitionInstanceLike {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives?: number;
   onresult: ((e: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((e?: unknown) => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
@@ -30,6 +32,54 @@ interface SpeechRecognitionInstanceLike {
 
 // Toggle to false to immediately revert to the previous compact non-jiggly mic orb
 const USE_LARGE_JIGGLY_ORB = true;
+
+const HANDS_FREE_STORAGE_KEY = "cue_hands_free_wake";
+const WAKE_REGEX_LATIN =
+  /\b(?:(?:hey|he|hay|hi|ok|okay|o\s+k|wake\s*up|listen|suno|sono)\s+(?:cue|q|queue|cube|cute|kew|kyu|kyun|crew|c\s+u|k\s+u|q\s+u)|(?:hey|he|hay)\s+you|h\s*q|a\s+(?:cue|q)|okq|heyq)\b/;
+const WAKE_REGEX_HI =
+  /(?:हे|ओके|सुनो|वेक\s*अप|लिसन)\s*(?:क्यू|क्यु|क्यों|क्यूब)|एक्यू|एक\s*क्यू/;
+
+function matchesWakePhrase(text: string): boolean {
+  const norm = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0900-\u097f\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!norm) return false;
+  return WAKE_REGEX_LATIN.test(norm) || WAKE_REGEX_HI.test(norm);
+}
+
+function playWakeChime() {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const tones = [
+      { freq: 660, start: 0, dur: 0.07 },
+      { freq: 880, start: 0.08, dur: 0.09 },
+    ];
+    for (const t of tones) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(t.freq, now + t.start);
+      gain.gain.setValueAtTime(0.08, now + t.start);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + t.start + t.dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + t.start);
+      osc.stop(now + t.start + t.dur + 0.01);
+    }
+    setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 300);
+  } catch {
+    // Ignore audio context chime errors
+  }
+}
 
 export function LivingAcousticOrb() {
   const {
@@ -54,6 +104,10 @@ export function LivingAcousticOrb() {
   const [isActivelyTyping, setIsActivelyTyping] = useState(false);
   const [caretLookX, setCaretLookX] = useState(-0.85);
   const [micError, setMicError] = useState<string | null>(null);
+  const [handsFreeEnabled, setHandsFreeEnabled] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem(HANDS_FREE_STORAGE_KEY) === "1";
+  });
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const orbRef = useRef<HTMLButtonElement | null>(null);
@@ -66,12 +120,21 @@ export function LivingAcousticOrb() {
   const animFrameRef = useRef<number | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
+  const wakeRecRef = useRef<SpeechRecognitionInstanceLike | null>(null);
   const liveTranscriptRef = useRef<string>("");
   const discardOnStopRef = useRef<boolean>(false);
   const isRecordingRef = useRef<boolean>(false);
+  const autoStopOnSilenceRef = useRef<boolean>(false);
+  const hadSpeechRef = useRef<boolean>(false);
+  const lastSpeechAtRef = useRef<number>(0);
+  const recordingStartedAtRef = useRef<number>(0);
+  const stopRecordingRef = useRef<() => void>(() => {});
+  const cancelRecordingRef = useRef<() => void>(() => {});
 
   const cleanupStreams = useCallback(() => {
     isRecordingRef.current = false;
+    autoStopOnSilenceRef.current = false;
+    hadSpeechRef.current = false;
     setIsRecording(false);
     setAudioEnergy(0);
     setFreqBars([0.2, 0.35, 0.5, 0.35, 0.2]);
@@ -151,9 +214,14 @@ export function LivingAcousticOrb() {
     }
   }, [cleanupStreams, isLiveBackend, setVoicePhase, submitAudioTurn, submitCommand]);
 
-  const startRecording = useCallback(async () => {
+  const startRecording = useCallback(async (opts?: { autoStopOnSilence?: boolean }) => {
     stopSpeaking();
     discardOnStopRef.current = false;
+    autoStopOnSilenceRef.current = Boolean(opts?.autoStopOnSilence);
+    hadSpeechRef.current = false;
+    const startedNow = performance.now();
+    recordingStartedAtRef.current = startedNow;
+    lastSpeechAtRef.current = startedNow;
     setMicError(null);
     setLiveTranscript("");
     liveTranscriptRef.current = "";
@@ -207,11 +275,29 @@ export function LivingAcousticOrb() {
       const sampleEnergy = () => {
         analyser.getByteFrequencyData(dataArray);
         const avg = dataArray.reduce((a, b) => a + b, 0) / Math.max(1, dataArray.length);
-        setAudioEnergy(Math.min(1, avg / 95));
+        const normEnergy = Math.min(1, avg / 95);
+        setAudioEnergy(normEnergy);
         const bands = [2, 5, 9, 14, 20].map((idx) =>
           Math.max(0.18, Math.min(1, (dataArray[idx] ?? 0) / 140))
         );
         setFreqBars(bands);
+
+        if (autoStopOnSilenceRef.current && isRecordingRef.current) {
+          const now = performance.now();
+          if (normEnergy >= 0.14) {
+            hadSpeechRef.current = true;
+            lastSpeechAtRef.current = now;
+          } else if (hadSpeechRef.current && now - lastSpeechAtRef.current >= 1400) {
+            autoStopOnSilenceRef.current = false;
+            stopRecordingRef.current();
+            return;
+          } else if (!hadSpeechRef.current && now - recordingStartedAtRef.current >= 6000) {
+            autoStopOnSilenceRef.current = false;
+            cancelRecordingRef.current();
+            return;
+          }
+        }
+
         animFrameRef.current = requestAnimationFrame(sampleEnergy);
       };
       sampleEnergy();
@@ -268,6 +354,128 @@ export function LivingAcousticOrb() {
   }, [cleanupStreams, language, setVoicePhase]);
 
   const isProcessing = voicePhase === "transcribing" || voicePhase === "validating";
+
+  useEffect(() => {
+    stopRecordingRef.current = stopRecording;
+    cancelRecordingRef.current = cancelRecording;
+  }, [cancelRecording, stopRecording]);
+
+  const toggleHandsFree = useCallback(() => {
+    setHandsFreeEnabled((prev) => {
+      const next = !prev;
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(HANDS_FREE_STORAGE_KEY, next ? "1" : "0");
+      }
+      if (!next) {
+        try {
+          wakeRecRef.current?.stop();
+        } catch {
+          // Ignore
+        }
+        wakeRecRef.current = null;
+      }
+      return next;
+    });
+  }, []);
+
+  // Local wake-word listener ("Hey Cue", "Wake Up Cue", "Listen Cue", "Suno Cue")
+  useEffect(() => {
+    if (!handsFreeEnabled || isRecording || isProcessing || showTypeBar) {
+      try {
+        wakeRecRef.current?.stop();
+      } catch {
+        // Ignore
+      }
+      wakeRecRef.current = null;
+      return;
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionInstanceLike;
+      webkitSpeechRecognition?: new () => SpeechRecognitionInstanceLike;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setMicError("Hands-free wake word requires Chrome or Edge.");
+      setHandsFreeEnabled(false);
+      return;
+    }
+
+    let cancelled = false;
+    let triggered = false;
+    let restartTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const startWakeListener = () => {
+      if (cancelled || triggered || isRecordingRef.current) return;
+      try {
+        const rec = new SpeechRec() as SpeechRecognitionInstanceLike & { onend?: () => void };
+        rec.lang = language === "hi" ? "hi-IN" : "en-IN";
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 3;
+        rec.onresult = (event) => {
+          if (cancelled || triggered || isRecordingRef.current) return;
+          const startIdx = Math.max(0, event.results.length - 3);
+          let matched = false;
+          for (let alt = 0; alt < 3 && !matched; alt += 1) {
+            let candidate = "";
+            for (let i = startIdx; i < event.results.length; i += 1) {
+              const item = event.results[i][alt] ?? event.results[i][0];
+              if (item?.transcript) candidate += item.transcript + " ";
+            }
+            if (matchesWakePhrase(candidate)) {
+              matched = true;
+            }
+          }
+          if (matched) {
+            triggered = true;
+            try {
+              rec.stop();
+            } catch {
+              // Ignore
+            }
+            wakeRecRef.current = null;
+            playWakeChime();
+            startRecording({ autoStopOnSilence: true });
+          }
+        };
+        rec.onerror = (ev?: unknown) => {
+          const errCode = (ev as { error?: string } | undefined)?.error;
+          if (errCode === "not-allowed" || errCode === "service-not-allowed") {
+            cancelled = true;
+            setMicError("Allow microphone access for Hey Cue.");
+            setHandsFreeEnabled(false);
+            if (typeof window !== "undefined") {
+              window.localStorage.setItem(HANDS_FREE_STORAGE_KEY, "0");
+            }
+          }
+        };
+        rec.onend = () => {
+          if (!cancelled && !triggered && !isRecordingRef.current) {
+            restartTimer = setTimeout(startWakeListener, 350);
+          }
+        };
+        rec.start();
+        wakeRecRef.current = rec;
+      } catch {
+        // Ignore transient browser start errors
+      }
+    };
+
+    const bootTimer = setTimeout(startWakeListener, 450);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(bootTimer);
+      if (restartTimer) clearTimeout(restartTimer);
+      try {
+        wakeRecRef.current?.stop();
+      } catch {
+        // Ignore
+      }
+      wakeRecRef.current = null;
+    };
+  }, [handsFreeEnabled, isProcessing, isRecording, language, showTypeBar, startRecording]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -471,7 +679,7 @@ export function LivingAcousticOrb() {
             ref={orbRef}
             type="button"
             disabled={isProcessing}
-            onClick={isRecording ? stopRecording : startRecording}
+            onClick={() => (isRecording ? stopRecording() : startRecording())}
             aria-label={
               isProcessing
                 ? "Processing command"
@@ -503,6 +711,30 @@ export function LivingAcousticOrb() {
             <CueMascot mood={cueMood} lookX={caretLookX} audioEnergy={audioEnergy} variant={mascot} />
           </button>
         </div>
+
+        {/* Hands-Free Wake Word Toggle ("Hey Cue" / "Wake Up Cue" / "Listen Cue" / "Suno Cue") */}
+        {!isRecording && (
+          <button
+            type="button"
+            onClick={toggleHandsFree}
+            aria-pressed={handsFreeEnabled}
+            aria-label="Toggle hands-free Hey Cue wake word"
+            title={
+              handsFreeEnabled
+                ? 'Hands-Free ON (Say "Hey Cue", "OK Cue", "Listen Cue", "Suno Cue")'
+                : 'Enable Hands-Free ("Hey Cue")'
+            }
+            className={`absolute ${
+              USE_LARGE_JIGGLY_ORB ? "right-[calc(50%+82px)]" : "right-[calc(50%+68px)]"
+            } w-10 h-10 rounded-full flex items-center justify-center border shadow-slip transition-all duration-200 active:scale-95 ${
+              handsFreeEnabled
+                ? "bg-ink text-paper-elevated border-ink hover:bg-ink/90"
+                : "bg-paper-elevated border-rule-strong text-ink hover:border-ink hover:bg-white"
+            }`}
+          >
+            <AudioLines className={`w-4 h-4 shrink-0 ${handsFreeEnabled ? "animate-pulse" : ""}`} />
+          </button>
+        )}
 
         {/* Tactile Type Command Pill (when idle) / Cancel Pill (while speaking) */}
         {isRecording ? (
@@ -537,24 +769,84 @@ export function LivingAcousticOrb() {
         )}
       </div>
 
-      {/* Institutional Status & Clean Keyboard Hints */}
-      <div className="mt-3 flex flex-col items-center gap-1.5">
+      {/* Enterprise Status & Interactive Keycap Command Strip */}
+      <div className="mt-3 flex flex-col items-center gap-2">
         <div className="flex items-center gap-2">
-          <StatusPill tone={phaseTone} dot={voicePhase === "listening" || isProcessing}>
+          <StatusPill tone={phaseTone} dot={voicePhase === "listening" || isProcessing || handsFreeEnabled}>
             {isRecording
-              ? "Tap orb to send · Esc to cancel"
+              ? "Listening — speak now"
               : isProcessing
                 ? "Processing..."
-                : isOffline
-                  ? "Offline Queue Ready"
-                  : statusMessage}
+                : handsFreeEnabled
+                  ? 'Listening for "Suno Cue"…'
+                  : isOffline
+                    ? "Offline Queue Ready"
+                    : statusMessage}
           </StatusPill>
           {micError && <span className="text-[11px] text-crimson">{micError}</span>}
         </div>
 
-        <p className="hidden sm:block text-[11px] font-mono text-ink-muted">
-          Space · Speak &nbsp;·&nbsp; / · Type
-        </p>
+        <div className="hidden sm:inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-paper-elevated/85 border border-rule shadow-slip backdrop-blur-sm text-[11px] text-ink-secondary">
+          <button
+            type="button"
+            onClick={() => (isRecording ? stopRecording() : startRecording())}
+            className="inline-flex items-center gap-1.5 hover:text-ink transition-colors"
+          >
+            <kbd className="px-1.5 py-0.5 rounded-[5px] bg-paper border border-rule-strong shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold text-ink">
+              Space
+            </kbd>
+            <span>{isRecording ? "Send" : "Speak"}</span>
+          </button>
+
+          <span className="w-px h-3 bg-rule" aria-hidden="true" />
+
+          {isRecording ? (
+            <button
+              type="button"
+              onClick={cancelRecording}
+              className="inline-flex items-center gap-1.5 hover:text-crimson transition-colors"
+            >
+              <kbd className="px-1.5 py-0.5 rounded-[5px] bg-paper border border-rule-strong shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold text-ink">
+                Esc
+              </kbd>
+              <span>Cancel</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowTypeBar((v) => !v)}
+                className="inline-flex items-center gap-1.5 hover:text-ink transition-colors"
+              >
+                <kbd className="px-1.5 py-0.5 rounded-[5px] bg-paper border border-rule-strong shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold text-ink">
+                  /
+                </kbd>
+                <span>Type</span>
+              </button>
+
+              <span className="w-px h-3 bg-rule" aria-hidden="true" />
+
+              <button
+                type="button"
+                onClick={toggleHandsFree}
+                className="inline-flex items-center gap-1.5 hover:text-ink transition-colors"
+                title="Wake words: Hey Cue, OK Cue, Listen Cue, Suno Cue"
+              >
+                <kbd
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold transition-colors ${
+                    handsFreeEnabled
+                      ? "bg-sage-soft border-sage/35 text-sage"
+                      : "bg-paper border-rule-strong text-ink"
+                  }`}
+                >
+                  {handsFreeEnabled && <span className="w-1.5 h-1.5 rounded-full bg-sage animate-pulse" />}
+                  Suno Cue
+                </kbd>
+                <span>Hands-Free</span>
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

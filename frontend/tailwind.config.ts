@@ -11,39 +11,39 @@ const config: Config = {
     extend: {
       colors: {
         paper: {
-          DEFAULT: "#F7F8FA",
-          elevated: "#FFFFFF",
-          subtle: "#F1F3F6",
-          wash: "#E4E7EC",
+          DEFAULT: "rgb(var(--c-paper) / <alpha-value>)",
+          elevated: "rgb(var(--c-paper-elevated) / <alpha-value>)",
+          subtle: "rgb(var(--c-paper-subtle) / <alpha-value>)",
+          wash: "rgb(var(--c-paper-wash) / <alpha-value>)",
         },
         ink: {
-          DEFAULT: "#0F172A",
-          secondary: "#475467",
-          muted: "#667085",
-          faint: "#98A2B3",
+          DEFAULT: "rgb(var(--c-ink) / <alpha-value>)",
+          secondary: "rgb(var(--c-ink-secondary) / <alpha-value>)",
+          muted: "rgb(var(--c-ink-muted) / <alpha-value>)",
+          faint: "rgb(var(--c-ink-faint) / <alpha-value>)",
         },
         rule: {
-          DEFAULT: "#E4E7EC",
-          strong: "#D0D5DD",
+          DEFAULT: "rgb(var(--c-rule) / <alpha-value>)",
+          strong: "rgb(var(--c-rule-strong) / <alpha-value>)",
         },
-        // Enterprise Precision Cobalt Accent (replaces playful orange while preserving token compatibility)
+        // Enterprise Precision Accent (Cobalt in Classic, Glacial Sky-Cyan in Obsidian Studio)
         vermilion: {
-          DEFAULT: "#1D4ED8",
-          hover: "#1E40AF",
-          soft: "#EFF6FF",
-          ring: "rgba(37, 99, 235, 0.22)",
+          DEFAULT: "rgb(var(--c-vermilion) / <alpha-value>)",
+          hover: "rgb(var(--c-vermilion-hover) / <alpha-value>)",
+          soft: "rgb(var(--c-vermilion-soft) / <alpha-value>)",
+          ring: "var(--c-vermilion-ring)",
         },
         sage: {
-          DEFAULT: "#15803D",
-          soft: "#ECFDF3",
+          DEFAULT: "rgb(var(--c-sage) / <alpha-value>)",
+          soft: "rgb(var(--c-sage-soft) / <alpha-value>)",
         },
         ochre: {
-          DEFAULT: "#B45309",
-          soft: "#FFFAEB",
+          DEFAULT: "rgb(var(--c-ochre) / <alpha-value>)",
+          soft: "rgb(var(--c-ochre-soft) / <alpha-value>)",
         },
         crimson: {
-          DEFAULT: "#B91C1C",
-          soft: "#FEF2F2",
+          DEFAULT: "rgb(var(--c-crimson) / <alpha-value>)",
+          soft: "rgb(var(--c-crimson-soft) / <alpha-value>)",
         },
       },
       fontFamily: {

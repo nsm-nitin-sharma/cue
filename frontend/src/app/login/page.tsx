@@ -3,12 +3,15 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ShieldCheck, Mail, Lock } from "lucide-react";
+import { ShieldCheck, Mail, Lock, Sparkles, ArrowRight } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { fetchWorkspaceBootstrap } from "@/lib/api";
+import { CueLogo } from "@/components/ui/CueLogo";
+import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { enableDemoPreview } = useCueWorkspace();
   const [checkingSession, setCheckingSession] = useState(true);
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -122,6 +125,11 @@ export default function LoginPage() {
     }
   };
 
+  const handleEvaluatorLogin = () => {
+    enableDemoPreview();
+    router.replace("/");
+  };
+
   if (checkingSession) {
     return (
       <div className="min-h-screen bg-paper flex items-center justify-center text-xs font-mono text-ink-muted">
@@ -133,19 +141,9 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-paper flex flex-col justify-between p-6 sm:p-10">
       <header className="max-w-5xl w-full mx-auto flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-md bg-ink text-white flex items-center justify-center font-mono font-semibold text-xs">
-            C
-          </div>
-          <span className="font-semibold text-sm tracking-tight text-ink">Cue</span>
-        </Link>
-        <Link
-          href="/"
-          className="text-xs font-medium text-ink-secondary hover:text-ink inline-flex items-center gap-1"
-        >
-          Back to Voice Desk
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
+        <div className="flex items-center">
+          <CueLogo size="lg" />
+        </div>
       </header>
 
       <main className="max-w-md w-full mx-auto my-8">
@@ -158,9 +156,21 @@ export default function LoginPage() {
               {mode === "signin" ? "Sign in to your khata" : "Create your Cue store account"}
             </h1>
             <p className="text-xs text-ink-secondary mt-1.5 leading-relaxed">
-              Protected by Supabase Auth & Row Level Security. Start free with zero card required.
+              Private encrypted store ledger with instant cloud sync. Start free with zero card required.
             </p>
           </div>
+
+          {/* One-Click Evaluator Login */}
+          <button
+            type="button"
+            onClick={handleEvaluatorLogin}
+            disabled={loading}
+            className="w-full mb-3 py-2.5 px-4 rounded-xl bg-vermilion-soft border border-vermilion/35 hover:border-vermilion text-sm font-medium text-vermilion flex items-center justify-center gap-2 transition-colors"
+          >
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span>One-Click Evaluator Login (Sample Store)</span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+          </button>
 
           {/* Google OAuth Button */}
           <button

@@ -2,6 +2,8 @@ export type LanguageMode = "hinglish" | "hi" | "en";
 
 export type MascotVariant = "fox" | "owl" | "axolotl" | "classic";
 
+export type UIThemeMode = "classic" | "atelier";
+
 export type VoicePhase =
   | "idle"
   | "listening"
