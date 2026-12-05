@@ -536,12 +536,38 @@ def pos_cart_checkout(
 
     pm_tag = "[ONLINE] " if req.payment_method == "upi" else ("[BANK] " if req.payment_method == "bank" else "")
     sale_ids: list[str] = []
-    for entry in resolved_lines:
+    if len(resolved_lines) >= 2:
+        combined_items = [
+            {
+                "product_id": str(entry["product"]["id"]),
+                "product_name": str(entry["product"]["name"]),
+                "quantity": entry["line"].quantity,
+                "unit": str(entry["product"].get("base_unit") or "piece"),
+                "unit_price": entry["line"].unit_price,
+            }
+            for entry in resolved_lines
+        ]
+        res = tx.record_combined_bill(
+            business_id=business_id,
+            user_id=user["user_id"],
+            items=combined_items,
+            customer_id=req.customer_id,
+            bill_total_amount=grand_total,
+            paid_amount=remaining_paid,
+            payment_status=p_status,
+            payment_method=req.payment_method,
+            transaction_date=today_str,
+            operation_id=str(uuid.uuid4()),
+            notes=req.notes or "Barcode POS Combined Bill",
+        )
+        if isinstance(res, dict) and res.get("sale_id"):
+            sale_ids.append(str(res["sale_id"]))
+    else:
+        entry = resolved_lines[0]
         p = entry["product"]
         line = entry["line"]
         lt = entry["line_total"]
         line_paid = min(lt, remaining_paid)
-        remaining_paid = round(max(0.0, remaining_paid - line_paid), 2)
         line_status = "paid" if line_paid >= lt - 0.01 else ("credit" if line_paid <= 0.01 else "partial")
         res = tx.record_sale(
             business_id=business_id,

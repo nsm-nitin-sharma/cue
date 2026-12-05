@@ -136,6 +136,7 @@ export function BillScannerModal({
   const [torchSupported, setTorchSupported] = useState(false);
   const [soundMuted, setSoundMuted] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
+  const [scanLockedLabel, setScanLockedLabel] = useState<string | null>(null);
   const [statusNote, setStatusNote] = useState<{ tone: "sage" | "ochre" | "crimson"; text: string } | null>(null);
 
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -169,7 +170,16 @@ export function BillScannerModal({
   const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const lastScanRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
+  const lockTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const triggerLockAnimation = useCallback((label: string) => {
+    setScanLockedLabel(label);
+    if (lockTimerRef.current) window.clearTimeout(lockTimerRef.current);
+    lockTimerRef.current = window.setTimeout(() => {
+      setScanLockedLabel(null);
+    }, 950);
+  }, []);
 
   const stopCamera = useCallback(() => {
     if (timerRef.current) {
@@ -241,6 +251,11 @@ export function BillScannerModal({
         return;
       }
       playScanSuccess(soundMuted);
+      triggerLockAnimation(
+        `${prod.name}${prod.sizeLabel ? ` ${prod.sizeLabel}` : ""} · ${
+          posMode === "sell" ? formatINR(prod.sellingPrice) : "+1"
+        }`
+      );
       setStatusNote({
         tone: "sage",
         text: `Scanned ${prod.name}${prod.sizeLabel ? ` (${prod.sizeLabel})` : ""} · ${
@@ -248,7 +263,7 @@ export function BillScannerModal({
         }`,
       });
     },
-    [posMode, soundMuted]
+    [posMode, soundMuted, triggerLockAnimation]
   );
 
   const handleBarcodeDetected = useCallback(
@@ -746,16 +761,65 @@ export function BillScannerModal({
                 )}
               </form>
 
-              {/* Camera Preview */}
+              {/* Camera Preview with Kinetic Lock-On Reticle */}
               {cameraActive && (
                 <div className="relative rounded-2xl overflow-hidden border border-rule-strong bg-black">
                   <video
                     ref={videoRef}
-                    className="w-full h-52 sm:h-56 object-cover"
+                    className="w-full h-56 sm:h-60 object-cover"
                     muted
                     playsInline
                   />
-                  <div className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-vermilion/85 shadow-[0_0_8px_rgba(194,65,12,0.9)]" />
+
+                  {/* Subtle dark vignette around target zone */}
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/45" />
+
+                  {/* Kinetic 4-Corner Reticle (Breathes while scanning, snaps tight emerald when locked) */}
+                  <div
+                    className={`pointer-events-none absolute inset-6 sm:inset-x-14 sm:inset-y-7 transition-all duration-200 ${
+                      scanLockedLabel ? "scale-90" : "animate-cue-reticle"
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0 left-0 w-6 h-6 border-t-[3px] border-l-[3px] rounded-tl-lg transition-colors duration-150 ${
+                        scanLockedLabel ? "border-emerald-400" : "border-white/90"
+                      }`}
+                    />
+                    <span
+                      className={`absolute top-0 right-0 w-6 h-6 border-t-[3px] border-r-[3px] rounded-tr-lg transition-colors duration-150 ${
+                        scanLockedLabel ? "border-emerald-400" : "border-white/90"
+                      }`}
+                    />
+                    <span
+                      className={`absolute bottom-0 left-0 w-6 h-6 border-b-[3px] border-l-[3px] rounded-bl-lg transition-colors duration-150 ${
+                        scanLockedLabel ? "border-emerald-400" : "border-white/90"
+                      }`}
+                    />
+                    <span
+                      className={`absolute bottom-0 right-0 w-6 h-6 border-b-[3px] border-r-[3px] rounded-br-lg transition-colors duration-150 ${
+                        scanLockedLabel ? "border-emerald-400" : "border-white/90"
+                      }`}
+                    />
+
+                    {/* Curved Prism Wave Sweep — STOPS immediately when scanLockedLabel is active */}
+                    {!scanLockedLabel && (
+                      <div className="absolute inset-0 overflow-hidden rounded-lg">
+                        <div className="w-full h-12 bg-gradient-to-b from-transparent via-vermilion/45 to-emerald-400/25 blur-[2px] animate-cue-sweep rounded-full" />
+                      </div>
+                    )}
+
+                    {/* Lock-On Shockwave & Floating Item Pill */}
+                    {scanLockedLabel && (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="absolute w-24 h-24 rounded-full border-2 border-emerald-400/80 animate-ping" />
+                        <div className="relative px-3.5 py-1.5 rounded-full bg-emerald-500 text-white text-xs font-semibold shadow-lg inline-flex items-center gap-1.5">
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          <span>LOCKED · {scanLockedLabel}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   {torchSupported && (
                     <button
                       type="button"
@@ -770,8 +834,14 @@ export function BillScannerModal({
                       <Flashlight className="w-4 h-4" />
                     </button>
                   )}
-                  <span className="absolute bottom-2 left-3 text-[10px] font-mono px-2 py-0.5 rounded bg-black/60 text-white">
-                    Instant Snap Scanner Active
+                  <span
+                    className={`absolute bottom-2 left-3 text-[10px] font-mono px-2.5 py-0.5 rounded-full backdrop-blur-sm ${
+                      scanLockedLabel
+                        ? "bg-emerald-500/90 text-white"
+                        : "bg-black/60 text-white/90"
+                    }`}
+                  >
+                    {scanLockedLabel ? "Captured — Scan next item" : "Listening for barcode..."}
                   </span>
                 </div>
               )}
