@@ -208,6 +208,7 @@ export function BillScannerModal({
     setTorchOn(false);
     setTorchSupported(false);
     setCameraActive(false);
+    lastScanRef.current = { code: "", at: 0 };
   }, []);
 
   useEffect(() => {
@@ -267,11 +268,14 @@ export function BillScannerModal({
   );
 
   const handleBarcodeDetected = useCallback(
-    async (rawCode: string) => {
+    async (rawCode: string, fromCamera = false) => {
       const code = rawCode.trim();
       if (!code) return;
       const now = Date.now();
-      if (lastScanRef.current.code === code && now - lastScanRef.current.at < 1400) {
+      // First scan of any barcode (or switching to a different barcode) runs immediately.
+      // Holding the same barcode in front of the camera pauses 2s before incrementing quantity again.
+      const repeatCooldownMs = fromCamera ? 2000 : 250;
+      if (lastScanRef.current.code === code && now - lastScanRef.current.at < repeatCooldownMs) {
         return;
       }
       lastScanRef.current = { code, at: now };
@@ -442,13 +446,13 @@ export function BillScannerModal({
             ctx.drawImage(vid, sx, sy, cropW, cropH, 0, 0, targetW, targetH);
             const found = await detector.detect(canvas);
             if (found.length > 0 && found[0].rawValue) {
-              handleBarcodeDetected(found[0].rawValue);
+              handleBarcodeDetected(found[0].rawValue, true);
               return;
             }
           } else {
             const found = await detector.detect(vid);
             if (found.length > 0 && found[0].rawValue) {
-              handleBarcodeDetected(found[0].rawValue);
+              handleBarcodeDetected(found[0].rawValue, true);
             }
           }
         } catch {
