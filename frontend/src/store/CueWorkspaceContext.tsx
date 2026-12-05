@@ -128,6 +128,14 @@ interface CueWorkspaceContextValue {
   needsOnboarding: boolean;
   isDemoMode: boolean;
   evaluatorAiReady: boolean | null;
+  scannerOpen: boolean;
+  setScannerOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  shiftModalOpen: boolean;
+  setShiftModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  printableSale: Sale | null;
+  setPrintableSale: React.Dispatch<React.SetStateAction<Sale | null>>;
+  pendingRoutePath: string | null;
+  setPendingRoutePath: React.Dispatch<React.SetStateAction<string | null>>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   refreshWorkspace: () => Promise<void>;
@@ -413,6 +421,10 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
   const [needsOnboarding, setNeedsOnboarding] = useState<boolean>(false);
   const [isDemoMode, setIsDemoMode] = useState<boolean>(false);
   const [evaluatorAiReady, setEvaluatorAiReady] = useState<boolean | null>(null);
+  const [scannerOpen, setScannerOpen] = useState<boolean>(false);
+  const [shiftModalOpen, setShiftModalOpen] = useState<boolean>(false);
+  const [printableSale, setPrintableSale] = useState<Sale | null>(null);
+  const [pendingRoutePath, setPendingRoutePath] = useState<string | null>(null);
 
   // Track last entity / operation in active day context for anaphora & corrections
   const [lastContext, setLastContext] = useState<{
@@ -1652,8 +1664,61 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
       );
       speakReply(res.reply, res.language, ttsEnabled);
       await refreshLiveWorkspace();
+
+      if (res.ui_actions && res.ui_actions.length > 0) {
+        for (const act of res.ui_actions) {
+          if (act.type === "navigate" && act.target) {
+            setPendingRoutePath(act.target);
+          } else if (act.type === "set_theme" && (act.target === "atelier" || act.target === "classic")) {
+            setUiTheme(act.target);
+          } else if (
+            act.type === "set_language" &&
+            (act.target === "hinglish" || act.target === "hi" || act.target === "en")
+          ) {
+            setLanguage(act.target);
+          } else if (act.type === "set_offline") {
+            setIsOffline(act.target === "on");
+          } else if (act.type === "set_tts") {
+            setTtsEnabled(act.target !== "off");
+          } else if (act.type === "open_bill_scanner") {
+            setScannerOpen(true);
+          } else if (act.type === "open_shift_drawer") {
+            setShiftModalOpen(true);
+          } else if (act.type === "print_last_bill") {
+            if (sales.length > 0) {
+              setPrintableSale(sales[0]);
+            } else {
+              setPendingRoutePath("/sales");
+            }
+          } else if (act.type === "send_whatsapp_reminder") {
+            const q = (act.customer_query || "").toLowerCase();
+            const targetCust =
+              customers.find((c) => q && c.name.toLowerCase().includes(q)) ||
+              customers.find((c) => c.outstandingBalance > 0);
+            if (targetCust && typeof window !== "undefined") {
+              const { buildKhataReminderMessage, buildWhatsAppUrl } = await import("@/lib/whatsapp");
+              const msg = buildKhataReminderMessage(targetCust, store.name, language);
+              window.open(buildWhatsAppUrl(targetCust.phone, msg), "_blank", "noopener,noreferrer");
+            } else {
+              setPendingRoutePath("/customers");
+            }
+          } else if (act.type === "open_new_product") {
+            setPendingRoutePath("/inventory");
+          }
+        }
+      }
     },
-    [appendEntriesToDate, refreshLiveWorkspace, todayYmd, ttsEnabled]
+    [
+      appendEntriesToDate,
+      customers,
+      language,
+      refreshLiveWorkspace,
+      sales,
+      setUiTheme,
+      store.name,
+      todayYmd,
+      ttsEnabled,
+    ]
   );
 
   const submitCommand = useCallback(
@@ -3521,6 +3586,14 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
         needsOnboarding,
         isDemoMode,
         evaluatorAiReady,
+        scannerOpen,
+        setScannerOpen,
+        shiftModalOpen,
+        setShiftModalOpen,
+        printableSale,
+        setPrintableSale,
+        pendingRoutePath,
+        setPendingRoutePath,
         signOut,
         deleteAccount,
         refreshWorkspace: refreshLiveWorkspace,

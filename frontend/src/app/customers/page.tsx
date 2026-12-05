@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { IndianRupee, Check, Pencil } from "lucide-react";
+import { IndianRupee, Check, Pencil, MessageCircle } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Amount, StatusPill } from "@/components/ui/LedgerPrimitives";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import { formatTimeIST } from "@/lib/format";
+import { buildKhataReminderMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
 import type { Customer } from "@/types/cue";
 
 export default function CustomersPage() {
@@ -13,6 +14,8 @@ export default function CustomersPage() {
     customers,
     suppliers,
     sales,
+    store,
+    language,
     recordManualCustomerPayment,
     recordManualSupplierPayment,
     updateCustomer,
@@ -211,9 +214,25 @@ export default function CustomersPage() {
                           Edit
                         </button>
                         {c.outstandingBalance > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => {
+                          <>
+                            {ledgerTab === "customers" && (
+                              <a
+                                href={buildWhatsAppUrl(
+                                  c.phone,
+                                  buildKhataReminderMessage(c, store.name, language)
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-sage-soft text-sage border border-sage/25 hover:opacity-90 transition-opacity"
+                                title={`Send WhatsApp Udhaar reminder to ${c.name}`}
+                              >
+                                <MessageCircle className="w-3 h-3" />
+                                Remind
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
                               setEditingCustomer(null);
                               setActiveCustomer(c);
                               setPayAmount(String(c.outstandingBalance));
@@ -223,6 +242,7 @@ export default function CustomersPage() {
                             <IndianRupee className="w-3 h-3" />
                             {ledgerTab === "suppliers" ? "Pay Supplier" : "Collect"}
                           </button>
+                          </>
                         )}
                       </div>
                     </div>

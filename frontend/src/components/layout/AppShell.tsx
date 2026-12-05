@@ -29,11 +29,15 @@ import {
   Wallet,
   BarChart3,
   Sparkles,
+  Camera,
 } from "lucide-react";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import { formatINR } from "@/lib/format";
 import { StatusPill, ConfirmDrawer } from "@/components/ui/LedgerPrimitives";
 import { CueLogo } from "@/components/ui/CueLogo";
+import { ThermalBillModal } from "@/components/ui/ThermalBillModal";
+import { BillScannerModal } from "@/features/enterprise/BillScannerModal";
+import { ShiftDrawerModal } from "@/features/enterprise/ShiftDrawerModal";
 import { NewEntityPopup } from "@/features/voice/NewEntityPopup";
 import { CueMascot, MASCOT_CATALOG } from "@/features/voice/CueMascot";
 import type { LanguageMode, UIThemeMode } from "@/types/cue";
@@ -112,9 +116,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     needsOnboarding,
     isDemoMode,
     evaluatorAiReady,
+    scannerOpen,
+    setScannerOpen,
+    shiftModalOpen,
+    setShiftModalOpen,
+    printableSale,
+    setPrintableSale,
+    pendingRoutePath,
+    setPendingRoutePath,
     signOut,
     deleteAccount,
   } = useCueWorkspace();
+
+  useEffect(() => {
+    if (pendingRoutePath) {
+      const target = pendingRoutePath;
+      setPendingRoutePath(null);
+      if (pathname !== target) {
+        router.push(target);
+      }
+    }
+  }, [pathname, pendingRoutePath, router, setPendingRoutePath]);
 
   useEffect(() => {
     if (!authReady) return;
@@ -371,6 +393,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span>{offlineQueue.length}</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs bg-paper-elevated/95 border border-rule hover:border-vermilion/40 text-ink-secondary hover:text-ink shadow-slip transition-colors"
+              title="Scan Supplier Bill or Barcode"
+            >
+              <Camera className="w-3.5 h-3.5 text-vermilion" />
+              <span className="hidden lg:inline">Scan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShiftModalOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs bg-paper-elevated/95 border border-rule hover:border-vermilion/40 text-ink-secondary hover:text-ink shadow-slip transition-colors"
+              title="Cash Drawer & Shift Closing"
+            >
+              <Wallet className="w-3.5 h-3.5 text-sage" />
+              <span className="hidden lg:inline">Galla</span>
+            </button>
             <Link
               href="/sales"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-paper-elevated/95 border border-rule hover:border-vermilion/40 shadow-slip transition-colors"
@@ -1127,6 +1167,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
       {/* Interactive Modals */}
+      <BillScannerModal open={scannerOpen} onClose={() => setScannerOpen(false)} />
+      <ShiftDrawerModal open={shiftModalOpen} onClose={() => setShiftModalOpen(false)} />
+      <ThermalBillModal sale={printableSale} store={store} onClose={() => setPrintableSale(null)} />
       <NewEntityPopup
         draft={newProductDraft}
         onChange={setNewProductDraft}

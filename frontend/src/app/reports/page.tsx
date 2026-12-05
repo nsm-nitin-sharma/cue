@@ -1,18 +1,33 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Sparkles, ShieldCheck, Activity, ArrowRight } from "lucide-react";
+import { Sparkles, ShieldCheck, Activity, ArrowRight, MessageCircle, AlertTriangle, PackageX } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Amount, StatusPill } from "@/components/ui/LedgerPrimitives";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
+import { fetchAuditLogRemote, fetchEnterpriseInsights, type EnterpriseInsights } from "@/lib/api";
+import { formatINR } from "@/lib/format";
+import { buildSupplierReorderWhatsAppMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
 
 export default function ReportsPage() {
   const router = useRouter();
-  const { todayStats, movements, sales, expenses, submitCommand } = useCueWorkspace();
+  const { todayStats, movements, sales, expenses, store, isLiveBackend, submitCommand } = useCueWorkspace();
   const [replayText, setReplayText] = useState(
     "Aaj subah 10 Maggi ke packet beche, kal Ramesh ko 500 udhaar diya, aur bijli bill 1200 diya"
   );
+  const [insights, setInsights] = useState<EnterpriseInsights | null>(null);
+  const [auditEvents, setAuditEvents] = useState<
+    { id: string; kind: string; title: string; detail: string; status: string; created_at: string }[]
+  >([]);
+
+  useEffect(() => {
+    if (!isLiveBackend) return;
+    fetchEnterpriseInsights().then(setInsights).catch(() => {});
+    fetchAuditLogRemote()
+      .then((res) => setAuditEvents(res.events || []))
+      .catch(() => {});
+  }, [isLiveBackend, sales.length, movements.length, expenses.length]);
 
   const handleRunReplay = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,6 +114,84 @@ export default function ReportsPage() {
             </div>
           </div>
 
+          {/* Smart Shopkeeper Co-Pilot: Morning Briefing, Reorder PO & Dead-Stock Watch */}
+          {insights && (
+            <div className="bg-paper-elevated border border-rule-strong rounded-2xl p-6 shadow-slip space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-vermilion">
+                    Smart Shopkeeper Co-Pilot
+                  </p>
+                  <h2 className="text-base font-semibold text-ink mt-0.5">
+                    Daily Briefing &amp; Reorder Intelligence
+                  </h2>
+                </div>
+                {insights.low_stock_items.length > 0 && (
+                  <a
+                    href={buildWhatsAppUrl(
+                      undefined,
+                      buildSupplierReorderWhatsAppMessage(store.name, insights.low_stock_items)
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sage text-white text-xs font-medium hover:opacity-90"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    Send Reorder PO on WhatsApp ({insights.low_stock_items.length})
+                  </a>
+                )}
+              </div>
+
+              <p className="text-xs text-ink-secondary bg-paper border border-rule rounded-xl p-3.5 leading-relaxed">
+                {insights.briefing_text}
+              </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 rounded-xl bg-paper border border-rule space-y-2">
+                  <h3 className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-ochre" />
+                    Low-Stock Reorder List ({insights.low_stock_items.length})
+                  </h3>
+                  {insights.low_stock_items.length === 0 ? (
+                    <p className="text-[11px] text-ink-muted">All items are above low-stock thresholds.</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {insights.low_stock_items.slice(0, 5).map((item) => (
+                        <div key={item.id} className="flex items-center justify-between text-xs">
+                          <span className="text-ink truncate">{item.name}</span>
+                          <span className="font-mono text-[11px] text-ochre shrink-0">
+                            {item.stock} left → order +{item.suggested_reorder_qty} {item.unit}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 rounded-xl bg-paper border border-rule space-y-2">
+                  <h3 className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                    <PackageX className="w-3.5 h-3.5 text-ink-muted" />
+                    Dead-Stock Watch · 14d Zero Sales ({insights.dead_stock_items.length})
+                  </h3>
+                  {insights.dead_stock_items.length === 0 ? (
+                    <p className="text-[11px] text-ink-muted">No idle stock detected in the last 14 days.</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {insights.dead_stock_items.slice(0, 5).map((item) => (
+                        <div key={item.id} className="flex items-center justify-between text-xs">
+                          <span className="text-ink truncate">{item.name}</span>
+                          <span className="font-mono text-[11px] text-ink-muted shrink-0">
+                            {item.stock} {item.unit} ({formatINR(item.tied_up_value)})
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Section 10: Future BI Readiness & Immutable Audit Trail */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-5 rounded-2xl bg-paper-elevated border border-rule space-y-2.5">
@@ -107,10 +200,10 @@ export default function ReportsPage() {
                   <Activity className="w-4 h-4 text-vermilion" />
                   Business Intelligence Foundation
                 </h3>
-                <StatusPill tone="neutral">Collecting Data</StatusPill>
+                <StatusPill tone="neutral">Live Telemetry</StatusPill>
               </div>
               <p className="text-xs text-ink-secondary leading-relaxed">
-                Clean daily movement velocity, stockout crossings ({todayStats.lowStockProducts.length} active watch items), and transaction date snapshots are being collected for future low-stock forecasting and unusual-sales detection.
+                Daily movement velocity, stockout crossings ({todayStats.lowStockProducts.length} active watch items), and margin snapshots power low-stock forecasting and reorder automation.
               </p>
             </div>
 
@@ -125,6 +218,16 @@ export default function ReportsPage() {
               <p className="text-xs text-ink-secondary leading-relaxed">
                 Every voice command carries a unique <span className="font-mono">operation_id</span>. Corrections and reversals append compensating entries rather than deleting historical records.
               </p>
+              {auditEvents.length > 0 && (
+                <div className="pt-2 border-t border-rule space-y-1.5 max-h-40 overflow-y-auto">
+                  {auditEvents.slice(0, 8).map((ev) => (
+                    <div key={ev.id} className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-medium text-ink truncate">{ev.title}</span>
+                      <span className="font-mono text-ink-muted shrink-0">{ev.detail}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

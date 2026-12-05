@@ -356,3 +356,117 @@ export async function loginAsEvaluatorRemote(): Promise<{
     method: "POST",
   });
 }
+
+export interface EnterpriseInsights {
+  date: string;
+  today_sales_count: number;
+  today_revenue: number;
+  today_collected: number;
+  today_credit: number;
+  today_expenses: number;
+  today_estimated_profit: number;
+  inventory_value: number;
+  low_stock_items: {
+    id: string;
+    name: string;
+    stock: number;
+    threshold: number;
+    unit: string;
+    cost_price: number;
+    suggested_reorder_qty: number;
+    estimated_cost: number;
+  }[];
+  dead_stock_items: {
+    id: string;
+    name: string;
+    stock: number;
+    unit: string;
+    tied_up_value: number;
+  }[];
+  expiring_soon: {
+    id: string;
+    name: string;
+    stock: number;
+    expiry_date: string;
+  }[];
+  total_receivable: number;
+  total_payable: number;
+  top_due_customers: { id: string; name: string; phone: string; balance: number }[];
+  briefing_text: string;
+}
+
+export interface ScannedBillItem {
+  spoken_name: string;
+  matched_product_id: string | null;
+  matched_product_name: string | null;
+  quantity: number;
+  unit: BaseUnit;
+  unit_cost: number;
+  line_total: number;
+}
+
+export interface ShiftRecord {
+  id: string;
+  opening_cash: number;
+  expected_cash?: number | null;
+  live_expected_cash?: number | null;
+  counted_cash?: number | null;
+  variance?: number | null;
+  status: "open" | "closed";
+  notes?: string | null;
+  opened_at: string;
+  closed_at?: string | null;
+}
+
+export async function fetchEnterpriseInsights(): Promise<EnterpriseInsights> {
+  return apiFetch<EnterpriseInsights>("/enterprise/insights");
+}
+
+export async function scanSupplierBillRemote(imageFile: File): Promise<{
+  gemini_configured: boolean;
+  supplier_name: string | null;
+  items: ScannedBillItem[];
+  note: string | null;
+}> {
+  const form = new FormData();
+  form.append("image", imageFile);
+  return apiFetch("/enterprise/scan-bill", {
+    method: "POST",
+    body: form,
+  });
+}
+
+export async function fetchShiftsRemote(): Promise<{
+  migration_required: boolean;
+  active_shift: ShiftRecord | null;
+  shifts: ShiftRecord[];
+}> {
+  return apiFetch("/enterprise/shifts");
+}
+
+export async function openShiftRemote(opening_cash: number, notes?: string) {
+  return apiFetch<{ shift: ShiftRecord }>("/enterprise/shifts/open", {
+    method: "POST",
+    body: JSON.stringify({ opening_cash, notes }),
+  });
+}
+
+export async function closeShiftRemote(counted_cash: number, notes?: string) {
+  return apiFetch<{ shift: ShiftRecord }>("/enterprise/shifts/close", {
+    method: "POST",
+    body: JSON.stringify({ counted_cash, notes }),
+  });
+}
+
+export async function fetchAuditLogRemote(): Promise<{
+  events: {
+    id: string;
+    kind: string;
+    title: string;
+    detail: string;
+    status: string;
+    created_at: string;
+  }[];
+}> {
+  return apiFetch("/enterprise/audit-log");
+}

@@ -30,6 +30,7 @@ from app.domain.unit_converter import convert_to_base_quantity
 from app.providers.llm.factory import get_llm_provider
 from app.providers.llm.gemini import deterministic_fallback_parse
 from app.providers.stt.factory import get_stt_provider
+from app.services.enterprise_insights import build_store_insights
 from app.services.entity_resolver import (
     extract_clause_price_hint,
     extract_product_price_hint,
@@ -1752,6 +1753,7 @@ class VoicePipelineService:
         prefix_replies: list[str] | None = None,
     ) -> VoiceTurnResult:
         receipts: list[dict[str, Any]] = list(prefix_receipts or [])
+        ui_actions: list[dict[str, Any]] = []
         replies: list[str] = list(prefix_replies or [])
         supplier_ops: list[dict[str, Any]] = []
         processed_indices: set[int] = set()
@@ -1792,6 +1794,66 @@ class VoicePipelineService:
                 )
                 return res
             txn_date_str = txn_date.isoformat()
+
+            if op.intent == "casual_chat":
+                chat_reply = (op.reply_text or "").strip()
+                if not chat_reply:
+                    chat_reply = (
+                        "Namaste! Main Cue hoon — aapki dukaan ke inventory, sales, khata ya reports ke liye bas boliye."
+                        if language != "en"
+                        else "Hello! I'm Cue — just speak naturally to manage your inventory, sales, khata, or reports."
+                    )
+                replies.append(chat_reply)
+                continue
+
+            if op.intent == "business_advice":
+                insights = build_store_insights(self.db, business_id, tz_name)
+                advice_reply = insights["briefing_text"]
+                replies.append(advice_reply)
+                low_items = insights.get("low_stock_items") or []
+                lines_out = [
+                    {"label": "Today's Sales", "value": f"₹{insights['today_revenue']:g}", "tone": "sage"},
+                    {"label": "Est. Profit", "value": f"₹{insights['today_estimated_profit']:g}", "tone": "neutral"},
+                    {"label": "Pending Udhaar", "value": f"₹{insights['total_receivable']:g}", "tone": "ochre"},
+                    {"label": "Low-Stock Alerts", "value": f"{len(low_items)} items", "tone": "crimson" if low_items else "sage"},
+                ]
+                receipts.append(
+                    {
+                        "id": f"slip-adv-{sub_op_id}",
+                        "operation_id": sub_op_id,
+                        "kind": "query",
+                        "title": "Smart Morning Briefing",
+                        "subtitle": f"{insights['date']} · Live Store Co-Pilot",
+                        "transaction_date": today_str,
+                        "amount_inr": insights["today_revenue"],
+                        "lines": lines_out,
+                        "status": "saved",
+                        "reversible": False,
+                    }
+                )
+                continue
+
+            if op.intent == "ui_action" and op.ui_action_type:
+                action_payload: dict[str, Any] = {
+                    "type": op.ui_action_type,
+                    "target": op.ui_target,
+                    "customer_query": op.customer_query,
+                }
+                ui_actions.append(action_payload)
+                action_labels = {
+                    "navigate": f"Opening {op.ui_target or 'page'}...",
+                    "set_theme": f"Switched theme to {op.ui_target or 'atelier'}.",
+                    "set_language": f"Switched language to {op.ui_target or 'hinglish'}.",
+                    "set_offline": f"Offline mode {op.ui_target or 'updated'}.",
+                    "set_tts": f"Voice replies {op.ui_target or 'updated'}.",
+                    "open_bill_scanner": "Opening Supplier Bill & Barcode Scanner.",
+                    "open_shift_drawer": "Opening Cash Drawer & Shift Register.",
+                    "print_last_bill": "Opening printable receipt for the latest sale.",
+                    "send_whatsapp_reminder": f"Preparing WhatsApp reminder{f' for {op.customer_query}' if op.customer_query else ''}.",
+                    "open_new_product": "Opening new product form.",
+                }
+                replies.append(op.reply_text or action_labels.get(op.ui_action_type, "Done."))
+                continue
 
             if op.intent == "query_business":
                 if (
@@ -4515,7 +4577,7 @@ class VoicePipelineService:
                 )
 
         final_reply = " ".join(replies) if replies else "Kripya item aur quantity saaf bolein."
-        status_out = "query_answered" if all(r.get("kind") == "query" for r in receipts) and receipts else "executed"
+        status_out = "query_answered" if (all(r.get("kind") == "query" for r in receipts) and receipts) or (not receipts and ui_actions) else "executed"
         res = VoiceTurnResult(
             operation_id=operation_id,
             status=status_out,  # type: ignore[arg-type]
@@ -4523,6 +4585,7 @@ class VoicePipelineService:
             reply=final_reply,
             language=language,  # type: ignore[arg-type]
             receipts=receipts,
+            ui_actions=ui_actions,
         )
         self._finalize_turn(
             conv_id,

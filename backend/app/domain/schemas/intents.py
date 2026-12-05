@@ -29,6 +29,9 @@ IntentType = Literal[
     "query_business",
     "clarify_response",
     "create_product",
+    "casual_chat",
+    "business_advice",
+    "ui_action",
     "unknown",
 ]
 
@@ -85,6 +88,20 @@ class VoiceOperationItem(StrictModel):
         "stock_check",
         "general",
     ] | None = None
+    ui_action_type: Literal[
+        "navigate",
+        "set_theme",
+        "set_language",
+        "set_offline",
+        "set_tts",
+        "open_bill_scanner",
+        "open_shift_drawer",
+        "print_last_bill",
+        "send_whatsapp_reminder",
+        "open_new_product",
+    ] | None = None
+    ui_target: str | None = Field(default=None, max_length=80)
+    reply_text: str | None = Field(default=None, max_length=400)
     notes: str | None = Field(default=None, max_length=240)
 
     @field_validator("product_query", "customer_query", "new_name", "description")
@@ -229,6 +246,7 @@ class VoiceTurnResult(BaseModel):
     reply: str
     language: Literal["hinglish", "hi", "en"] = "hinglish"
     receipts: list[dict[str, Any]] = Field(default_factory=list)
+    ui_actions: list[dict[str, Any]] = Field(default_factory=list)
     clarification: dict[str, Any] | None = None
     confirmation: dict[str, Any] | None = None
     new_product_draft: dict[str, Any] | None = None
