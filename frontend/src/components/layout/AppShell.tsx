@@ -158,7 +158,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const swipeCooldownUntilRef = useRef<number>(0);
   const wheelAccRef = useRef<{ x: number; y: number; timer: number | null }>({ x: 0, y: 0, timer: null });
-  const touchTwoRef = useRef<{ x0: number; y0: number; active: boolean }>({ x0: 0, y0: 0, active: false });
+  const touchSwipeRef = useRef<{ x0: number; y0: number; active: boolean; scrollable: boolean }>({
+    x0: 0,
+    y0: 0,
+    active: false,
+    scrollable: false,
+  });
 
   const currentTabIdx = NAV_TABS.findIndex((t) => t.href === pathname);
 
@@ -179,7 +184,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const targetIdx = dir === "next" ? currentTabIdx + 1 : currentTabIdx - 1;
       if (targetIdx < 0 || targetIdx >= NAV_TABS.length) return;
       pendingTabDirection = dir;
-      swipeCooldownUntilRef.current = Date.now() + 360;
+      swipeCooldownUntilRef.current = Date.now() + 450;
       setSwipeCue({ dir, label: NAV_TABS[targetIdx].label });
       router.push(NAV_TABS[targetIdx].href);
     },
@@ -216,30 +221,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     const onWheel = (e: WheelEvent) => {
       if (currentTabIdx === -1 || e.ctrlKey) return;
-      if (Date.now() < swipeCooldownUntilRef.current) return;
+      const acc = wheelAccRef.current;
+      if (Date.now() < swipeCooldownUntilRef.current) {
+        acc.x = 0;
+        acc.y = 0;
+        return;
+      }
       if (modalOrInputBusy(e.target)) return;
       if (Math.abs(e.deltaX) < 1 && Math.abs(e.deltaY) < 1) return;
       if (isTargetHorizontallyScrollable(e.target, e.deltaX)) return;
 
-      const acc = wheelAccRef.current;
       acc.x += e.deltaX;
       acc.y += e.deltaY;
       if (acc.timer) window.clearTimeout(acc.timer);
       acc.timer = window.setTimeout(() => {
         acc.x = 0;
         acc.y = 0;
-        setSwipeCue(null);
-      }, 190);
+      }, 160);
 
-      if (Math.abs(acc.x) > 28 && Math.abs(acc.x) > Math.abs(acc.y) * 1.45) {
-        const dir: "next" | "prev" = acc.x > 0 ? "next" : "prev";
-        const candidateIdx = dir === "next" ? currentTabIdx + 1 : currentTabIdx - 1;
-        if (candidateIdx >= 0 && candidateIdx < NAV_TABS.length) {
-          setSwipeCue({ dir, label: NAV_TABS[candidateIdx].label });
-        }
-      }
-
-      if (Math.abs(acc.x) >= 78 && Math.abs(acc.x) > Math.abs(acc.y) * 1.5) {
+      if (Math.abs(acc.x) >= 52 && Math.abs(acc.x) > Math.abs(acc.y) * 1.2) {
         const dir: "next" | "prev" = acc.x > 0 ? "next" : "prev";
         acc.x = 0;
         acc.y = 0;
@@ -248,45 +248,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
 
     const onTouchStart = (e: TouchEvent) => {
-      if (currentTabIdx === -1 || e.touches.length !== 2) {
-        touchTwoRef.current.active = false;
+      if (currentTabIdx === -1 || (e.touches.length !== 1 && e.touches.length !== 2)) {
+        touchSwipeRef.current.active = false;
         return;
       }
-      if (modalOrInputBusy(e.target)) return;
+      if (modalOrInputBusy(e.target)) {
+        touchSwipeRef.current.active = false;
+        return;
+      }
       const t0 = e.touches[0];
       const t1 = e.touches[1];
-      touchTwoRef.current = {
-        x0: (t0.clientX + t1.clientX) / 2,
-        y0: (t0.clientY + t1.clientY) / 2,
+      const cx = t1 ? (t0.clientX + t1.clientX) / 2 : t0.clientX;
+      const cy = t1 ? (t0.clientY + t1.clientY) / 2 : t0.clientY;
+      touchSwipeRef.current = {
+        x0: cx,
+        y0: cy,
         active: true,
+        scrollable:
+          isTargetHorizontallyScrollable(e.target, 1) ||
+          isTargetHorizontallyScrollable(e.target, -1),
       };
     };
 
     const onTouchMove = (e: TouchEvent) => {
-      if (!touchTwoRef.current.active || e.touches.length !== 2) return;
+      if (!touchSwipeRef.current.active || touchSwipeRef.current.scrollable) return;
+      if (e.touches.length !== 1 && e.touches.length !== 2) return;
       if (Date.now() < swipeCooldownUntilRef.current) return;
       const t0 = e.touches[0];
       const t1 = e.touches[1];
-      const dx = (t0.clientX + t1.clientX) / 2 - touchTwoRef.current.x0;
-      const dy = (t0.clientY + t1.clientY) / 2 - touchTwoRef.current.y0;
-      if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 1.35) {
-        const dir: "next" | "prev" = dx < 0 ? "next" : "prev";
-        const candidateIdx = dir === "next" ? currentTabIdx + 1 : currentTabIdx - 1;
-        if (candidateIdx >= 0 && candidateIdx < NAV_TABS.length) {
-          setSwipeCue({ dir, label: NAV_TABS[candidateIdx].label });
-        }
-      }
-      if (Math.abs(dx) >= 68 && Math.abs(dx) > Math.abs(dy) * 1.45) {
-        touchTwoRef.current.active = false;
+      const cx = t1 ? (t0.clientX + t1.clientX) / 2 : t0.clientX;
+      const cy = t1 ? (t0.clientY + t1.clientY) / 2 : t0.clientY;
+      const dx = cx - touchSwipeRef.current.x0;
+      const dy = cy - touchSwipeRef.current.y0;
+      if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        touchSwipeRef.current.active = false;
         navigateBySwipe(dx < 0 ? "next" : "prev");
       }
     };
 
-    const onTouchEnd = (e: TouchEvent) => {
-      if (e.touches.length < 2) {
-        touchTwoRef.current.active = false;
-        window.setTimeout(() => setSwipeCue(null), 120);
-      }
+    const onTouchEnd = () => {
+      touchSwipeRef.current.active = false;
     };
 
     window.addEventListener("wheel", onWheel, { passive: true });
@@ -294,6 +295,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("touchmove", onTouchMove, { passive: true });
     window.addEventListener("touchend", onTouchEnd, { passive: true });
     return () => {
+      if (wheelAccRef.current.timer) window.clearTimeout(wheelAccRef.current.timer);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchmove", onTouchMove);
@@ -307,7 +309,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     navigateBySwipe,
     newProductDraft,
     pendingConfirmation,
+    printableSale,
     registerOpen,
+    scannerOpen,
+    shiftModalOpen,
   ]);
 
   const tierLabel =
