@@ -218,9 +218,14 @@ def add_manual_product(
     )
     for al in req.aliases:
         tx.save_verified_alias(business_id=business_id, product_id=created["product"]["id"], alias_text=al)
+    extra_patch: dict[str, Any] = {}
     if req.barcode and req.barcode.strip():
+        extra_patch["barcode"] = req.barcode.strip()
+    if req.size_label and req.size_label.strip():
+        extra_patch["size_label"] = req.size_label.strip()
+    if extra_patch:
         try:
-            get_admin_supabase().table("products").update({"barcode": req.barcode.strip()}).eq(
+            get_admin_supabase().table("products").update(extra_patch).eq(
                 "id", created["product"]["id"]
             ).execute()
         except Exception:
@@ -248,6 +253,7 @@ def update_manual_product(
         stock=req.stock,
         low_stock_threshold=req.low_stock_threshold,
         aliases=req.aliases,
+        size_label=req.size_label,
         transaction_date=get_business_today().isoformat(),
         operation_id=str(uuid.uuid4()),
     )

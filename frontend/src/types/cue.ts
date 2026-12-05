@@ -24,6 +24,7 @@ export interface Product {
   id: string;
   skuCode: string;
   barcode?: string;
+  sizeLabel?: string;
   name: string;
   category: string;
   baseUnit: BaseUnit;

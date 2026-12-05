@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
+import { BarcodeFormat, DecodeHintType } from "@zxing/library";
 import {
   Camera,
   QrCode,
@@ -17,6 +18,8 @@ import {
   PackagePlus,
   StopCircle,
   Volume2,
+  VolumeX,
+  Flashlight,
 } from "lucide-react";
 import {
   lookupBarcodeRemote,
@@ -34,23 +37,77 @@ interface CartLine {
   unitPrice: number;
 }
 
-function playPosBeep() {
+function getAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const Ctx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  return Ctx ? new Ctx() : null;
+}
+
+function playScanningPulse(muted: boolean) {
+  if (muted) return;
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new AudioCtx();
+    const ctx = getAudioContext();
+    if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(1320, ctx.currentTime);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.11);
+    osc.frequency.setValueAtTime(660, ctx.currentTime);
+    gain.gain.setValueAtTime(0.018, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start();
-    osc.stop(ctx.currentTime + 0.12);
-    if (navigator.vibrate) navigator.vibrate(45);
+    osc.stop(ctx.currentTime + 0.055);
   } catch {
-    // ignore audio/vibrate restrictions
+    // ignore audio restrictions
+  }
+}
+
+function playScanSuccess(muted: boolean) {
+  try {
+    if (navigator.vibrate) navigator.vibrate(45);
+    if (muted) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(1180, now);
+    osc.frequency.setValueAtTime(1680, now + 0.06);
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  } catch {
+    // ignore
+  }
+}
+
+function playScanError(muted: boolean) {
+  try {
+    if (navigator.vibrate) navigator.vibrate([70, 40, 70]);
+    if (muted) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(300, now);
+    osc.frequency.setValueAtTime(210, now + 0.09);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.22);
+  } catch {
+    // ignore
   }
 }
 
@@ -75,21 +132,23 @@ export function BillScannerModal({
   const [posMode, setPosMode] = useState<"sell" | "receive">("sell");
   const [barcodeInput, setBarcodeInput] = useState("");
   const [cameraActive, setCameraActive] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [soundMuted, setSoundMuted] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
   const [statusNote, setStatusNote] = useState<{ tone: "sage" | "ochre" | "crimson"; text: string } | null>(null);
 
-  // Selling / Receive Cart
   const [cart, setCart] = useState<CartLine[]>([]);
   const [payMethod, setPayMethod] = useState<"cash" | "upi" | "credit">("cash");
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
   const [checkingOut, setCheckingOut] = useState(false);
 
-  // Auto-filled New Scanned Product Draft (when barcode not in store)
   const [newProdDraft, setNewProdDraft] = useState<{
     barcode: string;
     name: string;
     category: string;
     baseUnit: BaseUnit;
+    sizeLabel: string;
     costPrice: string;
     sellingPrice: string;
     openingStock: string;
@@ -97,7 +156,6 @@ export function BillScannerModal({
     imageUrl?: string | null;
   } | null>(null);
 
-  // Invoice OCR state
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [supplierName, setSupplierName] = useState<string | null>(null);
@@ -106,22 +164,39 @@ export function BillScannerModal({
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const controlsRef = useRef<{ stop: () => void } | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const pulseTimerRef = useRef<number | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const lastScanRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const stopCamera = useCallback(() => {
+    if (timerRef.current) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (pulseTimerRef.current) {
+      window.clearInterval(pulseTimerRef.current);
+      pulseTimerRef.current = null;
+    }
     try {
       controlsRef.current?.stop();
     } catch {
       // ignore
     }
     controlsRef.current = null;
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
     if (videoRef.current?.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach((t) => t.stop());
+      const s = videoRef.current.srcObject as MediaStream;
+      s.getTracks().forEach((t) => t.stop());
       videoRef.current.srcObject = null;
     }
+    setTorchOn(false);
+    setTorchSupported(false);
     setCameraActive(false);
   }, []);
 
@@ -136,13 +211,11 @@ export function BillScannerModal({
 
   const addProductToCart = useCallback(
     (prod: Product) => {
+      let stockOk = true;
       setCart((prev) => {
         const existing = prev.find((l) => l.product.id === prod.id);
         if (posMode === "sell" && ((existing?.quantity ?? 0) + 1) > prod.stock) {
-          setStatusNote({
-            tone: "crimson",
-            text: `Only ${prod.stock} ${prod.baseUnit} of ${prod.name} in stock.`,
-          });
+          stockOk = false;
           return prev;
         }
         if (existing) {
@@ -159,12 +232,23 @@ export function BillScannerModal({
           },
         ];
       });
+      if (!stockOk) {
+        playScanError(soundMuted);
+        setStatusNote({
+          tone: "crimson",
+          text: `Only ${prod.stock} ${prod.baseUnit} of ${prod.name} in stock.`,
+        });
+        return;
+      }
+      playScanSuccess(soundMuted);
       setStatusNote({
         tone: "sage",
-        text: `Scanned ${prod.name} (${posMode === "sell" ? formatINR(prod.sellingPrice) : "Added to receive batch"})`,
+        text: `Scanned ${prod.name}${prod.sizeLabel ? ` (${prod.sizeLabel})` : ""} · ${
+          posMode === "sell" ? formatINR(prod.sellingPrice) : "Added to receive batch"
+        }`,
       });
     },
-    [posMode]
+    [posMode, soundMuted]
   );
 
   const handleBarcodeDetected = useCallback(
@@ -172,15 +256,13 @@ export function BillScannerModal({
       const code = rawCode.trim();
       if (!code) return;
       const now = Date.now();
-      if (lastScanRef.current.code === code && now - lastScanRef.current.at < 1600) {
+      if (lastScanRef.current.code === code && now - lastScanRef.current.at < 1400) {
         return;
       }
       lastScanRef.current = { code, at: now };
-      playPosBeep();
       setBarcodeInput(code);
       setStatusNote(null);
 
-      // 1. Check local synced inventory first for zero-latency scan
       const norm = code.replace(/^0+/, "") || code;
       const localMatch = products.find((p) => {
         const bc = (p.barcode || "").trim();
@@ -197,7 +279,6 @@ export function BillScannerModal({
         return;
       }
 
-      // 2. Query backend (checks DB + free Open Food Facts auto-fill)
       setLookingUp(true);
       try {
         if (isLiveBackend) {
@@ -207,6 +288,7 @@ export function BillScannerModal({
               id: res.product.id,
               skuCode: res.product.sku_code,
               barcode: res.product.barcode,
+              sizeLabel: res.product.size_label || undefined,
               name: res.product.name,
               category: res.product.category,
               baseUnit: res.product.base_unit,
@@ -220,11 +302,13 @@ export function BillScannerModal({
             setBarcodeInput("");
             return;
           }
+          playScanSuccess(soundMuted);
           setNewProdDraft({
             barcode: code,
             name: res.suggestion?.name || "",
             category: res.suggestion?.category || "General",
             baseUnit: res.suggestion?.base_unit || "piece",
+            sizeLabel: res.suggestion?.size_label || res.suggestion?.pack_label || "",
             costPrice: "",
             sellingPrice: "",
             openingStock: posMode === "receive" ? "10" : "1",
@@ -240,48 +324,130 @@ export function BillScannerModal({
           return;
         }
       } catch {
-        // fallback below
+        playScanError(soundMuted);
       } finally {
         setLookingUp(false);
       }
 
+      playScanSuccess(soundMuted);
       setNewProdDraft({
         barcode: code,
         name: "",
         category: "General",
         baseUnit: "piece",
+        sizeLabel: "",
         costPrice: "",
         sellingPrice: "",
         openingStock: "1",
         sourceLabel: "New barcode — enter details",
       });
     },
-    [addProductToCart, isLiveBackend, posMode, products]
+    [addProductToCart, isLiveBackend, posMode, products, soundMuted]
   );
+
+  const toggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks()?.[0];
+    if (!track) return;
+    try {
+      const next = !torchOn;
+      await track.applyConstraints({
+        advanced: [{ torch: next } as unknown as MediaTrackConstraintSet],
+      });
+      setTorchOn(next);
+    } catch {
+      // ignore unsupported torch
+    }
+  };
 
   const startCameraScanner = async () => {
     setStatusNote(null);
     setCameraActive(true);
     try {
-      const reader = new BrowserMultiFormatReader();
-      // Give React 1 tick to mount <video>
       await new Promise((r) => setTimeout(r, 80));
       if (!videoRef.current) {
         setCameraActive(false);
         return;
       }
-      const controls = await reader.decodeFromConstraints(
-        { video: { facingMode: { ideal: "environment" } } },
-        videoRef.current,
-        (result) => {
-          if (result) {
-            handleBarcodeDetected(result.getText());
+
+      const constraints: MediaStreamConstraints = {
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1920, min: 1280 },
+          height: { ideal: 1080, min: 720 },
+          advanced: [{ focusMode: "continuous" } as unknown as MediaTrackConstraintSet],
+        },
+        audio: false,
+      };
+
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      streamRef.current = stream;
+      videoRef.current.srcObject = stream;
+      await videoRef.current.play();
+
+      const track = stream.getVideoTracks()[0];
+      const caps = track?.getCapabilities?.() as { torch?: boolean } | undefined;
+      setTorchSupported(Boolean(caps?.torch));
+
+      // Continuous subtle scanning pulse so shopkeeper hears scanner is active
+      pulseTimerRef.current = window.setInterval(() => {
+        playScanningPulse(soundMuted);
+      }, 1250);
+
+      // 1. Hardware-accelerated native BarcodeDetector (Chrome Android / Edge / Desktop Chrome)
+      const win = window as unknown as {
+        BarcodeDetector?: new (opts: { formats: string[] }) => {
+          detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
+        };
+      };
+      if (win.BarcodeDetector) {
+        const detector = new win.BarcodeDetector({
+          formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"],
+        });
+        let busy = false;
+        timerRef.current = window.setInterval(async () => {
+          if (busy || !videoRef.current || videoRef.current.readyState < 2) return;
+          busy = true;
+          try {
+            const found = await detector.detect(videoRef.current);
+            if (found.length > 0 && found[0].rawValue) {
+              handleBarcodeDetected(found[0].rawValue);
+            }
+          } catch {
+            // ignore transient frame read error
+          } finally {
+            busy = false;
           }
+        }, 85);
+        return;
+      }
+
+      // 2. Tuned ZXing fallback for iOS Safari / Firefox
+      const hints = new Map<DecodeHintType, unknown>();
+      hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+        BarcodeFormat.EAN_13,
+        BarcodeFormat.EAN_8,
+        BarcodeFormat.UPC_A,
+        BarcodeFormat.UPC_E,
+        BarcodeFormat.CODE_128,
+        BarcodeFormat.CODE_39,
+        BarcodeFormat.ITF,
+        BarcodeFormat.QR_CODE,
+      ]);
+      hints.set(DecodeHintType.TRY_HARDER, true);
+
+      const reader = new BrowserMultiFormatReader(hints, {
+        delayBetweenScanAttempts: 60,
+        delayBetweenScanSuccess: 900,
+      });
+      const controls = await reader.decodeFromStream(stream, videoRef.current, (result) => {
+        if (result) {
+          handleBarcodeDetected(result.getText());
         }
-      );
+      });
       controlsRef.current = controls;
     } catch {
-      setCameraActive(false);
+      stopCamera();
+      playScanError(soundMuted);
       setStatusNote({
         tone: "crimson",
         text: "Camera unavailable or permission denied. Use USB barcode gun or type barcode.",
@@ -304,6 +470,7 @@ export function BillScannerModal({
     addManualProduct({
       skuCode: `${cleanSku}-${newProdDraft.barcode.slice(-4)}`,
       barcode: newProdDraft.barcode,
+      sizeLabel: newProdDraft.sizeLabel.trim() || undefined,
       name: newProdDraft.name.trim(),
       category: newProdDraft.category.trim() || "General",
       baseUnit: newProdDraft.baseUnit,
@@ -313,6 +480,7 @@ export function BillScannerModal({
       lowStockThreshold: 5,
       aliases: [newProdDraft.barcode],
     });
+    playScanSuccess(soundMuted);
     setStatusNote({
       tone: "sage",
       text: `Added "${newProdDraft.name.trim()}" (${stock} ${newProdDraft.baseUnit} @ ${formatINR(mrp)}) to inventory & synced!`,
@@ -324,6 +492,7 @@ export function BillScannerModal({
   const handleConfirmPosAction = async () => {
     if (cart.length === 0) return;
     if (posMode === "sell" && payMethod === "credit" && !selectedCustomerId) {
+      playScanError(soundMuted);
       setStatusNote({ tone: "crimson", text: "Please select a customer for Udhaar checkout." });
       return;
     }
@@ -352,6 +521,7 @@ export function BillScannerModal({
             );
           }
         }
+        playScanSuccess(soundMuted);
         setStatusNote({ tone: "sage", text: `Sold ${cart.length} item(s) & synced across all devices!` });
       } else {
         for (const l of cart) {
@@ -360,10 +530,12 @@ export function BillScannerModal({
           );
         }
         broadcastWorkspaceSync();
+        playScanSuccess(soundMuted);
         setStatusNote({ tone: "sage", text: `Received ${cart.length} item(s) into stock & synced!` });
       }
       setCart([]);
     } catch (err) {
+      playScanError(soundMuted);
       setStatusNote({
         tone: "crimson",
         text: err instanceof Error ? err.message : "Checkout failed. Please retry.",
@@ -441,16 +613,26 @@ export function BillScannerModal({
             <Sparkles className="w-4 h-4 text-vermilion" />
             <h2 className="text-sm font-semibold text-ink">POS Barcode &amp; AI Bill Scanner</h2>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              stopCamera();
-              onClose();
-            }}
-            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-subtle"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setSoundMuted((m) => !m)}
+              className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-subtle"
+              title={soundMuted ? "Unmute POS sound effects" : "Mute POS sound effects"}
+            >
+              {soundMuted ? <VolumeX className="w-4 h-4 text-crimson" /> : <Volume2 className="w-4 h-4 text-sage" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                stopCamera();
+                onClose();
+              }}
+              className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-subtle"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Top Tabs */}
@@ -492,7 +674,6 @@ export function BillScannerModal({
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {tab === "pos" ? (
             <>
-              {/* Sell vs Receive Switch */}
               <div className="flex items-center justify-between gap-2">
                 <div className="inline-flex p-0.5 rounded-xl bg-paper border border-rule">
                   <button
@@ -523,9 +704,8 @@ export function BillScannerModal({
                   </button>
                 </div>
 
-                <span className="text-[10px] font-mono text-ink-muted inline-flex items-center gap-1">
-                  <Volume2 className="w-3 h-3 text-sage" />
-                  Live Sync Ready
+                <span className="text-[10px] font-mono text-ink-muted">
+                  {cameraActive ? "Scanning Active..." : "Live Sync Ready"}
                 </span>
               </div>
 
@@ -575,9 +755,23 @@ export function BillScannerModal({
                     muted
                     playsInline
                   />
-                  <div className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-vermilion/80 shadow-[0_0_8px_rgba(194,65,12,0.9)]" />
+                  <div className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-vermilion/85 shadow-[0_0_8px_rgba(194,65,12,0.9)]" />
+                  {torchSupported && (
+                    <button
+                      type="button"
+                      onClick={toggleTorch}
+                      className={`absolute top-2.5 right-2.5 p-2 rounded-full border ${
+                        torchOn
+                          ? "bg-ochre text-white border-ochre"
+                          : "bg-black/60 text-white border-white/20"
+                      }`}
+                      title="Toggle Flashlight"
+                    >
+                      <Flashlight className="w-4 h-4" />
+                    </button>
+                  )}
                   <span className="absolute bottom-2 left-3 text-[10px] font-mono px-2 py-0.5 rounded bg-black/60 text-white">
-                    Point camera at barcode — continuous scan active
+                    Instant Snap Scanner Active
                   </span>
                 </div>
               )}
@@ -603,7 +797,7 @@ export function BillScannerModal({
                 </p>
               )}
 
-              {/* New Product Auto-Fill Form (when unknown barcode scanned) */}
+              {/* New Product Auto-Fill Form */}
               {newProdDraft && (
                 <form
                   onSubmit={handleSaveNewProduct}
@@ -632,8 +826,17 @@ export function BillScannerModal({
                         required
                         value={newProdDraft.name}
                         onChange={(e) => setNewProdDraft({ ...newProdDraft, name: e.target.value })}
-                        placeholder="e.g. Maggi Masala 70g"
+                        placeholder="e.g. Coca-Cola"
                         className="w-full mt-0.5 px-3 py-2 rounded-lg bg-paper-elevated border border-rule text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono text-ink-muted">Weight / Size</label>
+                      <input
+                        value={newProdDraft.sizeLabel}
+                        onChange={(e) => setNewProdDraft({ ...newProdDraft, sizeLabel: e.target.value })}
+                        placeholder="e.g. 750ml, 70g, 1kg"
+                        className="w-full mt-0.5 px-3 py-2 rounded-lg bg-paper-elevated border border-rule font-mono text-ink"
                       />
                     </div>
                     <div>
@@ -673,7 +876,7 @@ export function BillScannerModal({
                         className="w-full mt-0.5 px-3 py-2 rounded-lg bg-paper-elevated border border-rule font-mono text-ink"
                       />
                     </div>
-                    <div>
+                    <div className="sm:col-span-2">
                       <label className="text-[10px] font-mono text-ink-muted">Opening Stock Qty *</label>
                       <input
                         required
@@ -715,7 +918,10 @@ export function BillScannerModal({
                         className="px-3 py-2.5 bg-paper flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
-                          <p className="font-medium text-ink truncate">{line.product.name}</p>
+                          <p className="font-medium text-ink truncate">
+                            {line.product.name}
+                            {line.product.sizeLabel ? ` (${line.product.sizeLabel})` : ""}
+                          </p>
                           <p className="text-[10px] font-mono text-ink-muted">
                             {formatINR(line.unitPrice)} / {line.product.baseUnit} · Stock: {line.product.stock}
                           </p>

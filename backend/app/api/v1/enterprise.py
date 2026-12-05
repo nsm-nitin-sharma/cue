@@ -428,6 +428,7 @@ async def lookup_barcode(
                     "id": p["id"],
                     "sku_code": p.get("sku_code") or "",
                     "barcode": p_bc or code,
+                    "size_label": p.get("size_label") or "",
                     "name": p["name"],
                     "category": p.get("category") or "General",
                     "base_unit": p.get("base_unit") or "piece",
@@ -464,6 +465,7 @@ async def lookup_barcode(
                     "brand": brand,
                     "category": _infer_category_from_off([str(c) for c in cats]),
                     "base_unit": _infer_unit_from_qty_text(qty_label),
+                    "size_label": qty_label,
                     "pack_label": qty_label,
                     "image_url": off.get("image_front_small_url") or off.get("image_url"),
                     "source": "openfoodfacts",
@@ -532,6 +534,7 @@ def pos_cart_checkout(
         else (0.0 if p_status == "credit" else min(grand_total, float(req.paid_amount or 0)))
     )
 
+    pm_tag = "[ONLINE] " if req.payment_method == "upi" else ("[BANK] " if req.payment_method == "bank" else "")
     sale_ids: list[str] = []
     for entry in resolved_lines:
         p = entry["product"]
@@ -553,8 +556,7 @@ def pos_cart_checkout(
             customer_id=req.customer_id,
             transaction_date=today_str,
             operation_id=str(uuid.uuid4()),
-            payment_method=req.payment_method,
-            notes=req.notes or "Barcode POS Checkout",
+            notes=f"{pm_tag}{req.notes or 'Barcode POS Checkout'}",
         )
         if isinstance(res, dict) and res.get("sale_id"):
             sale_ids.append(str(res["sale_id"]))

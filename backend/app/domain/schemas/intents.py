@@ -190,6 +190,7 @@ class ManualProductRequest(StrictModel):
     low_stock_threshold: float = Field(default=5, ge=0, le=1000)
     aliases: list[str] = Field(default_factory=list, max_length=20)
     barcode: str | None = Field(default=None, max_length=64)
+    size_label: str | None = Field(default=None, max_length=48)
 
 
 class ManualExpenseRequest(StrictModel):
@@ -216,6 +217,7 @@ class UpdateProductRequest(StrictModel):
     low_stock_threshold: float | None = Field(default=None, ge=0, le=1000)
     aliases: list[str] | None = Field(default=None, max_length=20)
     barcode: str | None = Field(default=None, max_length=64)
+    size_label: str | None = Field(default=None, max_length=48)
 
 
 class UpdateCustomerRequest(StrictModel):

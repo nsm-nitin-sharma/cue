@@ -43,11 +43,13 @@ export default function InventoryPage() {
   const [sellingPrice, setSellingPrice] = useState("");
   const [stock, setStock] = useState("");
   const [lowThreshold, setLowThreshold] = useState("");
+  const [sizeLabel, setSizeLabel] = useState("");
   const [aliases, setAliases] = useState("");
 
   const filteredProducts = products.filter(
     (p) =>
       p.name.toLowerCase().includes(query.toLowerCase()) ||
+      (p.sizeLabel || "").toLowerCase().includes(query.toLowerCase()) ||
       p.aliases.some((a) => a.toLowerCase().includes(query.toLowerCase())) ||
       p.category.toLowerCase().includes(query.toLowerCase())
   );
@@ -61,6 +63,7 @@ export default function InventoryPage() {
     setSellingPrice("");
     setStock("");
     setLowThreshold("");
+    setSizeLabel("");
     setAliases("");
     setShowAdd(false);
   };
@@ -74,6 +77,7 @@ export default function InventoryPage() {
     setSellingPrice(String(p.sellingPrice));
     setStock(String(p.stock));
     setLowThreshold(String(p.lowStockThreshold));
+    setSizeLabel(p.sizeLabel ?? "");
     setAliases(p.aliases.join(", "));
     setShowAdd(true);
   };
@@ -94,6 +98,7 @@ export default function InventoryPage() {
         sellingPrice: Number(sellingPrice) || 0,
         stock: Number(stock) || 0,
         lowStockThreshold: Number(lowThreshold) || 5,
+        sizeLabel: sizeLabel.trim() || undefined,
         aliases: parsedAliases,
       });
       setActionMsg(`Updated ${name.trim()}.`);
@@ -107,6 +112,7 @@ export default function InventoryPage() {
         sellingPrice: Number(sellingPrice) || 0,
         stock: Number(stock) || 0,
         lowStockThreshold: Number(lowThreshold) || 5,
+        sizeLabel: sizeLabel.trim() || undefined,
         aliases: parsedAliases,
       });
     }
@@ -306,7 +312,19 @@ export default function InventoryPage() {
                   className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
                 />
               </div>
-              <div className="sm:col-span-3 space-y-1">
+              <div className="space-y-1">
+                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  Weight / Size
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. 750ml, 70g, 1kg"
+                  value={sizeLabel}
+                  onChange={(e) => setSizeLabel(e.target.value)}
+                  className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+                />
+              </div>
+              <div className="sm:col-span-2 space-y-1">
                 <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
                   Spoken Aliases
                 </label>
@@ -368,7 +386,14 @@ export default function InventoryPage() {
                       return (
                         <tr key={p.id} className="hover:bg-paper/60 transition-colors">
                           <td className="py-3.5 px-4">
-                            <p className="font-medium text-ink">{p.name}</p>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="font-medium text-ink">{p.name}</p>
+                              {p.sizeLabel && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-paper-subtle border border-rule text-ink-secondary">
+                                  {p.sizeLabel}
+                                </span>
+                              )}
+                            </div>
                             <p className="text-[11px] font-mono text-ink-muted">
                               {p.skuCode} · {p.category}
                             </p>

@@ -533,6 +533,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
             id: String(p.id),
             skuCode: String(p.sku_code ?? ""),
             barcode: p.barcode ? String(p.barcode) : undefined,
+            sizeLabel: p.size_label ? String(p.size_label) : undefined,
             name: String(p.name),
             category: String(p.category ?? "General"),
             baseUnit: (p.base_unit as BaseUnit) ?? "piece",
@@ -3027,6 +3028,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
           low_stock_threshold: p.lowStockThreshold,
           aliases: p.aliases,
           barcode: p.barcode,
+          size_label: p.sizeLabel,
         })
           .then(() => {
             refreshLiveWorkspace();
@@ -3052,6 +3054,8 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
           stock: patch.stock,
           low_stock_threshold: patch.lowStockThreshold,
           aliases: patch.aliases,
+          barcode: patch.barcode,
+          size_label: patch.sizeLabel,
         });
         await refreshLiveWorkspace();
         return;

@@ -170,6 +170,7 @@ export async function addManualProductRemote(payload: {
   low_stock_threshold: number;
   aliases: string[];
   barcode?: string;
+  size_label?: string;
 }) {
   return apiFetch<{ product: Record<string, unknown> }>("/inventory/products", {
     method: "POST",
@@ -236,6 +237,8 @@ export async function updateProductRemote(
     stock?: number;
     low_stock_threshold?: number;
     aliases?: string[];
+    barcode?: string;
+    size_label?: string;
   }
 ) {
   return apiFetch<{ product: Record<string, unknown> }>(
@@ -479,6 +482,7 @@ export interface BarcodeLookupResponse {
     id: string;
     sku_code: string;
     barcode: string;
+    size_label?: string;
     name: string;
     category: string;
     base_unit: BaseUnit;
@@ -491,6 +495,7 @@ export interface BarcodeLookupResponse {
     brand: string;
     category: string;
     base_unit: BaseUnit;
+    size_label?: string;
     pack_label: string;
     image_url?: string | null;
     source: string;

@@ -277,10 +277,16 @@ def resolve_product(
     raw_norm_u = _normalize_units(raw_norm_q)
     prod_by_id = {str(p["id"]): p for p in products}
 
-    # 1. Exact product name match (raw normalized or unit-normalized e.g. 'maggi masala 250g' == 'Maggi Masala 250 Gram')
+    # 1. Exact product name match (raw normalized or unit-normalized e.g. 'maggi masala 250g' == 'Maggi Masala 250 Gram', or name + size_label e.g. 'Coke 750ml')
     for p in products:
         p_norm = normalize_text(p["name"])
-        if p_norm == raw_norm_q or _normalize_units(p_norm) == raw_norm_u:
+        p_with_size = normalize_text(f"{p['name']} {p.get('size_label') or ''}".strip())
+        if (
+            p_norm == raw_norm_q
+            or _normalize_units(p_norm) == raw_norm_u
+            or p_with_size == raw_norm_q
+            or _normalize_units(p_with_size) == raw_norm_u
+        ):
             if price_hint is None or _product_matches_price(p, float(price_hint)) or float(p.get("default_selling_price") or 0) <= 0:
                 return ProductResolution(status="exact", product=p, spoken_term=query)
 
@@ -318,7 +324,8 @@ def resolve_product(
 
     variant_matches: list[dict[str, Any]] = []
     for p in products:
-        p_norm = _normalize_units(normalize_text(p["name"]))
+        combined_name = f"{p['name']} {p.get('size_label') or ''}".strip()
+        p_norm = _normalize_units(normalize_text(combined_name))
         if _sizes_conflict(q_sizes, p_norm):
             continue
         core_p = _strip_packaging(p_norm)
@@ -356,15 +363,21 @@ def resolve_product(
                     continue
                 return ProductResolution(status="exact", product=target, spoken_term=query)
 
-    if len(variant_matches) == 1 and hinted_q == core_q:
+    if len(variant_matches) == 1 and (hinted_q == core_q or bool(q_sizes)):
         # Guard against typos like "maggie masala" when exact spelling matched weakly via fuzzy token:
-        # if core_q is verbatim in core_p, exact; if only fuzzy token matched (typo), auto-resolve if strong WRatio >= 86
+        # if core_q (or synonym-expanded hinted_q) is verbatim in core_p, exact; else auto-resolve if strong WRatio >= 86
         only_p = variant_matches[0]
         only_sp = float(only_p.get("default_selling_price") or 0)
         if eff_price is not None and only_sp > 0 and not _product_matches_price(only_p, eff_price):
             return ProductResolution(status="not_found", candidates=[only_p], spoken_term=query)
-        only_core_p = _strip_packaging(_normalize_units(normalize_text(only_p["name"])))
-        if core_q in only_core_p or fuzz.WRatio(core_q, only_core_p) >= 86:
+        only_combined = f"{only_p['name']} {only_p.get('size_label') or ''}".strip()
+        only_core_p = _strip_packaging(_normalize_units(normalize_text(only_combined)))
+        if (
+            core_q in only_core_p
+            or hinted_q in only_core_p
+            or fuzz.WRatio(core_q, only_core_p) >= 86
+            or fuzz.WRatio(hinted_q, only_core_p) >= 86
+        ):
             return ProductResolution(
                 status="exact",
                 product=only_p,

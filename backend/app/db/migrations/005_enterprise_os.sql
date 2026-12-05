@@ -3,9 +3,10 @@
 -- Safe & additive: run in Supabase Dashboard -> SQL Editor
 -- ============================================================================
 
--- 1. Optional barcode & expiry tracking on products
+-- 1. Optional barcode, weight/size, and expiry tracking on products
 alter table if exists public.products
   add column if not exists barcode text,
+  add column if not exists size_label text,
   add column if not exists expiry_date date;
 
 create index if not exists idx_products_business_barcode
