@@ -30,6 +30,9 @@ ALLOWED_INTENTS = frozenset(
         "query_business",
         "clarify_response",
         "create_product",
+        "casual_chat",
+        "business_advice",
+        "ui_action",
         "unknown",
     }
 )

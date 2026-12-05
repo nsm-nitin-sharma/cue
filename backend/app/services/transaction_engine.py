@@ -1385,6 +1385,7 @@ class TransactionEngine:
         stock: float | None = None,
         low_stock_threshold: float | None = None,
         aliases: list[str] | None = None,
+        size_label: str | None = None,
         transaction_date: str,
         operation_id: str,
     ) -> dict[str, Any]:
@@ -1411,6 +1412,13 @@ class TransactionEngine:
             .execute()
             .data[0]
         )
+        if size_label is not None:
+            try:
+                self.db.table("products").update({"size_label": size_label.strip() or None}).eq(
+                    "id", product_id
+                ).eq("business_id", business_id).execute()
+            except Exception:
+                pass
 
         if stock is not None:
             inv_rows = (

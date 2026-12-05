@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -29,12 +30,26 @@ import {
   Wallet,
   BarChart3,
   Sparkles,
+  Camera,
 } from "lucide-react";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import { formatINR } from "@/lib/format";
 import { StatusPill, ConfirmDrawer } from "@/components/ui/LedgerPrimitives";
 import { CueLogo } from "@/components/ui/CueLogo";
 import { NewEntityPopup } from "@/features/voice/NewEntityPopup";
+
+const ThermalBillModal = dynamic(
+  () => import("@/components/ui/ThermalBillModal").then((m) => m.ThermalBillModal),
+  { ssr: false }
+);
+const BillScannerModal = dynamic(
+  () => import("@/features/enterprise/BillScannerModal").then((m) => m.BillScannerModal),
+  { ssr: false }
+);
+const ShiftDrawerModal = dynamic(
+  () => import("@/features/enterprise/ShiftDrawerModal").then((m) => m.ShiftDrawerModal),
+  { ssr: false }
+);
 import { CueMascot, MASCOT_CATALOG } from "@/features/voice/CueMascot";
 import type { LanguageMode, UIThemeMode } from "@/types/cue";
 
@@ -112,9 +127,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     needsOnboarding,
     isDemoMode,
     evaluatorAiReady,
+    scannerOpen,
+    setScannerOpen,
+    shiftModalOpen,
+    setShiftModalOpen,
+    printableSale,
+    setPrintableSale,
+    pendingRoutePath,
+    setPendingRoutePath,
     signOut,
     deleteAccount,
   } = useCueWorkspace();
+
+  useEffect(() => {
+    if (pendingRoutePath) {
+      const target = pendingRoutePath;
+      setPendingRoutePath(null);
+      if (pathname !== target) {
+        router.push(target);
+      }
+    }
+  }, [pathname, pendingRoutePath, router, setPendingRoutePath]);
 
   useEffect(() => {
     if (!authReady) return;
@@ -125,7 +158,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const swipeCooldownUntilRef = useRef<number>(0);
   const wheelAccRef = useRef<{ x: number; y: number; timer: number | null }>({ x: 0, y: 0, timer: null });
-  const touchTwoRef = useRef<{ x0: number; y0: number; active: boolean }>({ x0: 0, y0: 0, active: false });
+  const touchSwipeRef = useRef<{ x0: number; y0: number; active: boolean; scrollable: boolean }>({
+    x0: 0,
+    y0: 0,
+    active: false,
+    scrollable: false,
+  });
 
   const currentTabIdx = NAV_TABS.findIndex((t) => t.href === pathname);
 
@@ -146,7 +184,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const targetIdx = dir === "next" ? currentTabIdx + 1 : currentTabIdx - 1;
       if (targetIdx < 0 || targetIdx >= NAV_TABS.length) return;
       pendingTabDirection = dir;
-      swipeCooldownUntilRef.current = Date.now() + 620;
+      swipeCooldownUntilRef.current = Date.now() + 450;
       setSwipeCue({ dir, label: NAV_TABS[targetIdx].label });
       router.push(NAV_TABS[targetIdx].href);
     },
@@ -154,14 +192,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    if (currentTabIdx === -1) return;
-    if (currentTabIdx > 0) router.prefetch(NAV_TABS[currentTabIdx - 1].href);
-    if (currentTabIdx < NAV_TABS.length - 1) router.prefetch(NAV_TABS[currentTabIdx + 1].href);
-  }, [currentTabIdx, router]);
+    for (const tab of NAV_TABS) {
+      if (tab.href !== pathname) {
+        router.prefetch(tab.href);
+      }
+    }
+  }, [pathname, router]);
 
   useEffect(() => {
     const modalOrInputBusy = (target: EventTarget | null) => {
-      if (historyOpen || registerOpen || accountMenuOpen || confirmDeleteOpen || newProductDraft || pendingConfirmation) {
+      if (
+        historyOpen ||
+        registerOpen ||
+        accountMenuOpen ||
+        confirmDeleteOpen ||
+        scannerOpen ||
+        shiftModalOpen ||
+        printableSale ||
+        newProductDraft ||
+        pendingConfirmation
+      ) {
         return true;
       }
       const el = target as HTMLElement | null;
@@ -171,30 +221,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     const onWheel = (e: WheelEvent) => {
       if (currentTabIdx === -1 || e.ctrlKey) return;
-      if (Date.now() < swipeCooldownUntilRef.current) return;
+      const acc = wheelAccRef.current;
+      if (Date.now() < swipeCooldownUntilRef.current) {
+        acc.x = 0;
+        acc.y = 0;
+        return;
+      }
       if (modalOrInputBusy(e.target)) return;
       if (Math.abs(e.deltaX) < 1 && Math.abs(e.deltaY) < 1) return;
       if (isTargetHorizontallyScrollable(e.target, e.deltaX)) return;
 
-      const acc = wheelAccRef.current;
       acc.x += e.deltaX;
       acc.y += e.deltaY;
       if (acc.timer) window.clearTimeout(acc.timer);
       acc.timer = window.setTimeout(() => {
         acc.x = 0;
         acc.y = 0;
-        setSwipeCue(null);
-      }, 190);
+      }, 160);
 
-      if (Math.abs(acc.x) > 28 && Math.abs(acc.x) > Math.abs(acc.y) * 1.45) {
-        const dir: "next" | "prev" = acc.x > 0 ? "next" : "prev";
-        const candidateIdx = dir === "next" ? currentTabIdx + 1 : currentTabIdx - 1;
-        if (candidateIdx >= 0 && candidateIdx < NAV_TABS.length) {
-          setSwipeCue({ dir, label: NAV_TABS[candidateIdx].label });
-        }
-      }
-
-      if (Math.abs(acc.x) >= 78 && Math.abs(acc.x) > Math.abs(acc.y) * 1.5) {
+      if (Math.abs(acc.x) >= 52 && Math.abs(acc.x) > Math.abs(acc.y) * 1.2) {
         const dir: "next" | "prev" = acc.x > 0 ? "next" : "prev";
         acc.x = 0;
         acc.y = 0;
@@ -203,45 +248,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
 
     const onTouchStart = (e: TouchEvent) => {
-      if (currentTabIdx === -1 || e.touches.length !== 2) {
-        touchTwoRef.current.active = false;
+      if (currentTabIdx === -1 || (e.touches.length !== 1 && e.touches.length !== 2)) {
+        touchSwipeRef.current.active = false;
         return;
       }
-      if (modalOrInputBusy(e.target)) return;
+      if (modalOrInputBusy(e.target)) {
+        touchSwipeRef.current.active = false;
+        return;
+      }
       const t0 = e.touches[0];
       const t1 = e.touches[1];
-      touchTwoRef.current = {
-        x0: (t0.clientX + t1.clientX) / 2,
-        y0: (t0.clientY + t1.clientY) / 2,
+      const cx = t1 ? (t0.clientX + t1.clientX) / 2 : t0.clientX;
+      const cy = t1 ? (t0.clientY + t1.clientY) / 2 : t0.clientY;
+      touchSwipeRef.current = {
+        x0: cx,
+        y0: cy,
         active: true,
+        scrollable:
+          isTargetHorizontallyScrollable(e.target, 1) ||
+          isTargetHorizontallyScrollable(e.target, -1),
       };
     };
 
     const onTouchMove = (e: TouchEvent) => {
-      if (!touchTwoRef.current.active || e.touches.length !== 2) return;
+      if (!touchSwipeRef.current.active || touchSwipeRef.current.scrollable) return;
+      if (e.touches.length !== 1 && e.touches.length !== 2) return;
       if (Date.now() < swipeCooldownUntilRef.current) return;
       const t0 = e.touches[0];
       const t1 = e.touches[1];
-      const dx = (t0.clientX + t1.clientX) / 2 - touchTwoRef.current.x0;
-      const dy = (t0.clientY + t1.clientY) / 2 - touchTwoRef.current.y0;
-      if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 1.35) {
-        const dir: "next" | "prev" = dx < 0 ? "next" : "prev";
-        const candidateIdx = dir === "next" ? currentTabIdx + 1 : currentTabIdx - 1;
-        if (candidateIdx >= 0 && candidateIdx < NAV_TABS.length) {
-          setSwipeCue({ dir, label: NAV_TABS[candidateIdx].label });
-        }
-      }
-      if (Math.abs(dx) >= 68 && Math.abs(dx) > Math.abs(dy) * 1.45) {
-        touchTwoRef.current.active = false;
+      const cx = t1 ? (t0.clientX + t1.clientX) / 2 : t0.clientX;
+      const cy = t1 ? (t0.clientY + t1.clientY) / 2 : t0.clientY;
+      const dx = cx - touchSwipeRef.current.x0;
+      const dy = cy - touchSwipeRef.current.y0;
+      if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        touchSwipeRef.current.active = false;
         navigateBySwipe(dx < 0 ? "next" : "prev");
       }
     };
 
-    const onTouchEnd = (e: TouchEvent) => {
-      if (e.touches.length < 2) {
-        touchTwoRef.current.active = false;
-        window.setTimeout(() => setSwipeCue(null), 120);
-      }
+    const onTouchEnd = () => {
+      touchSwipeRef.current.active = false;
     };
 
     window.addEventListener("wheel", onWheel, { passive: true });
@@ -249,6 +295,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("touchmove", onTouchMove, { passive: true });
     window.addEventListener("touchend", onTouchEnd, { passive: true });
     return () => {
+      if (wheelAccRef.current.timer) window.clearTimeout(wheelAccRef.current.timer);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchmove", onTouchMove);
@@ -262,7 +309,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     navigateBySwipe,
     newProductDraft,
     pendingConfirmation,
+    printableSale,
     registerOpen,
+    scannerOpen,
+    shiftModalOpen,
   ]);
 
   const tierLabel =
@@ -371,6 +421,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span>{offlineQueue.length}</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs bg-paper-elevated/95 border border-rule hover:border-vermilion/40 text-ink-secondary hover:text-ink shadow-slip transition-colors"
+              title="Scan Barcode or Supplier Bill"
+            >
+              <Camera className="w-3.5 h-3.5 text-vermilion" />
+              <span className="hidden lg:inline">Scan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShiftModalOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs bg-paper-elevated/95 border border-rule hover:border-vermilion/40 text-ink-secondary hover:text-ink shadow-slip transition-colors"
+              title="Cash Drawer & Shift Closing"
+            >
+              <Wallet className="w-3.5 h-3.5 text-sage" />
+              <span className="hidden lg:inline">Galla</span>
+            </button>
             <Link
               href="/sales"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-paper-elevated/95 border border-rule hover:border-vermilion/40 shadow-slip transition-colors"
@@ -1127,6 +1195,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
       {/* Interactive Modals */}
+      <BillScannerModal open={scannerOpen} onClose={() => setScannerOpen(false)} />
+      <ShiftDrawerModal open={shiftModalOpen} onClose={() => setShiftModalOpen(false)} />
+      <ThermalBillModal sale={printableSale} store={store} onClose={() => setPrintableSale(null)} />
       <NewEntityPopup
         draft={newProductDraft}
         onChange={setNewProductDraft}

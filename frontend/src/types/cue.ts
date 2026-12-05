@@ -23,6 +23,8 @@ export type BaseUnit = "piece" | "packet" | "kg" | "litre" | "box";
 export interface Product {
   id: string;
   skuCode: string;
+  barcode?: string;
+  sizeLabel?: string;
   name: string;
   category: string;
   baseUnit: BaseUnit;
@@ -231,6 +233,11 @@ export interface VoiceTurnResult {
   reply: string;
   language: LanguageMode;
   receipts: ReceiptSlip[];
+  ui_actions?: {
+    type: string;
+    target?: string | null;
+    customer_query?: string | null;
+  }[];
   clarification?: {
     kind:
       | "disambiguate_product"

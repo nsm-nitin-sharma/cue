@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { FileDown, RotateCcw } from "lucide-react";
+import { FileDown, Printer, RotateCcw } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Amount, StatusPill } from "@/components/ui/LedgerPrimitives";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
@@ -17,7 +17,7 @@ const SALES_FILTERS: { code: TimePeriodFilter; label: string }[] = [
 ];
 
 export default function SalesPage() {
-  const { sales, customerPayments, products, store, undoReceipt } = useCueWorkspace();
+  const { sales, customerPayments, products, store, undoReceipt, setPrintableSale } = useCueWorkspace();
   const [period, setPeriod] = useState<TimePeriodFilter>("today");
   const todayYmd = useMemo(() => getTodayIST(), []);
 
@@ -235,6 +235,15 @@ export default function SalesPage() {
                         </td>
                         <td className="py-3.5 px-4 text-right">
                           <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setPrintableSale(s)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rule text-xs text-ink-secondary hover:text-ink hover:bg-paper-subtle"
+                              title="80mm Thermal Receipt & WhatsApp Share"
+                            >
+                              <Printer className="w-3 h-3" />
+                              Bill
+                            </button>
                             <button
                               type="button"
                               onClick={() => exportSaleBillAsPdf(s, { name: store.name, city: store.city })}

@@ -537,3 +537,60 @@ html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover {
   transform-origin: center;
   animation: bloopGillFlutter 0.75s ease-in-out infinite;
 }
+
+@keyframes cueKineticSweep {
+  0% {
+    transform: translateY(-60%) scaleX(0.85);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translateY(15%) scaleX(1);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(90%) scaleX(0.85);
+    opacity: 0.25;
+  }
+}
+
+@keyframes cueReticleBreathe {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.95);
+  }
+}
+
+.animate-cue-sweep {
+  animation: cueKineticSweep 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+
+.animate-cue-reticle {
+  animation: cueReticleBreathe 1.8s ease-in-out infinite;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .cue-printable-receipt,
+  .cue-printable-receipt * {
+    visibility: visible !important;
+  }
+  .cue-printable-receipt {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 80mm !important;
+    max-width: 100% !important;
+    padding: 8px !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

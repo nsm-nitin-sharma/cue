@@ -67,7 +67,7 @@ SECURITY & PRECISION RULES:
   "clarification_question": string | null,
   "operations": [
     {
-      "intent": "inventory_receive" | "inventory_damage" | "inventory_expiry" | "inventory_adjust" | "record_sale" | "customer_return" | "record_expense" | "record_customer_payment" | "record_udhaar_credit" | "record_supplier_credit" | "record_supplier_payment" | "create_customer" | "update_customer" | "update_product_settings" | "archive_product" | "correct_last_sale" | "correct_last_operation" | "undo_last_operation" | "business_day_replay" | "query_business" | "clarify_response" | "create_product" | "unknown",
+      "intent": "inventory_receive" | "inventory_damage" | "inventory_expiry" | "inventory_adjust" | "record_sale" | "customer_return" | "record_expense" | "record_customer_payment" | "record_udhaar_credit" | "record_supplier_credit" | "record_supplier_payment" | "create_customer" | "update_customer" | "update_product_settings" | "archive_product" | "correct_last_sale" | "correct_last_operation" | "undo_last_operation" | "business_day_replay" | "query_business" | "clarify_response" | "create_product" | "casual_chat" | "business_advice" | "ui_action" | "unknown",
       "product_query": string | null,
       "new_name": string | null,
       "customer_query": string | null,
@@ -97,6 +97,9 @@ SECURITY & PRECISION RULES:
       "has_ambiguity_or_noise_conflict": boolean,
       "clarification_question": string | null,
       "query_topic": "sales_summary" | "expenses_summary" | "daily_summary" | "pending_payments" | "customer_balance" | "supplier_balance" | "stock_check" | "general" | null,
+      "ui_action_type": "navigate" | "set_theme" | "set_language" | "set_offline" | "set_tts" | "open_bill_scanner" | "open_shift_drawer" | "print_last_bill" | "send_whatsapp_reminder" | "open_new_product" | null,
+      "ui_target": string | null,
+      "reply_text": string | null,
       "notes": string | null
     }
   ],
@@ -110,6 +113,20 @@ QUERY TOPIC RULES (CRITICAL — NEVER MIX TOPICS):
 - CUSTOMER FULL PAYMENT RECEIVED (CRITICAL — NEVER route to `query_business`!): When the user says "<Name> ka jo bhi pending payment tha usne de diya", "<Name> ka sara pending payment receive ho gaya hai", "<Name> ne poora udhaar chuka diya", or "<Name> ne sab paise de diye", emit `intent: "record_customer_payment"`, `customer_query: "<Name>"`, `total_amount: null` (or the customer's full `due` from `customer_candidates`), `payment_method: "cash"` (or `"upi"` if online/GPay/UPI spoken).
 - Asking about supplier payables ("Suppliers ko kitna dena baki hai?", "Sharma ji supplier ka hisaab") -> `intent: "query_business"`, `query_topic: "supplier_balance"`.
 - Asking about overall day/period summary / profit ("Aaj ka poora hisaab", "Is hafte ka summary") -> `intent: "query_business"`, `query_topic: "daily_summary"`, plus `date_range`.
+AGENTIC UI CONTROL, MORNING BRIEFING & CASUAL CHAT:
+- App navigation / UI control (ONLY when user asks to open a page or change app UI/settings):
+  * "Inventory kholo" / "Open inventory" / "Stock page dikhao" -> `intent: "ui_action"`, `ui_action_type: "navigate"`, `ui_target: "/inventory"`.
+  * "Sales page kholo" / "Khata kholo" / "Customers dikhao" / "Expenses kholo" / "Reports dikhao" / "Voice desk pe jao" -> `intent: "ui_action"`, `ui_action_type: "navigate"`, `ui_target`: `"/sales"` | `"/customers"` | `"/expenses"` | `"/reports"` | `"/"`.
+  * "Theme Warm Ledger kar do" / "Atelier theme lagao" -> `intent: "ui_action"`, `ui_action_type: "set_theme"`, `ui_target: "classic"` | `"atelier"`.
+  * "Language Hindi/English/Hinglish kar do" -> `intent: "ui_action"`, `ui_action_type: "set_language"`, `ui_target: "hi"` | `"en"` | `"hinglish"`.
+  * "Offline mode on/off karo" -> `intent: "ui_action"`, `ui_action_type: "set_offline"`, `ui_target: "on"` | `"off"`.
+  * "Voice reply band/chalu karo" -> `intent: "ui_action"`, `ui_action_type: "set_tts"`, `ui_target: "off"` | `"on"`.
+  * "Bill scan karo" / "Supplier invoice scan karo" / "Barcode scan karo" -> `intent: "ui_action"`, `ui_action_type: "open_bill_scanner"`.
+  * "Cash drawer / shift close karo" / "Galla check karo" -> `intent: "ui_action"`, `ui_action_type: "open_shift_drawer"`.
+  * "Last bill print karo" / "Receipt print karo" -> `intent: "ui_action"`, `ui_action_type: "print_last_bill"`.
+  * "Ramesh ko WhatsApp reminder bhejo" -> `intent: "ui_action"`, `ui_action_type: "send_whatsapp_reminder"`, `customer_query: "Ramesh"`.
+- Morning briefing / business coaching ("Subah ka briefing do", "Morning briefing", "Dukaan ka haal batao", "Aaj kis cheez pe dhyaan doon?", "What should I reorder?") -> `intent: "business_advice"`.
+- Casual friendly shopkeeper conversation ("Hi Cue", "Kaise ho?", "Namaste", "Aaj bahut bheed thi", "Thank you") -> `intent: "casual_chat"`, and write a warm, concise, helpful `reply_text` STRICTLY in `language_hint` (`"en"` -> English, `"hi"` -> Devanagari Hindi, `"hinglish"` -> Romanized Hinglish).
 """
 
 

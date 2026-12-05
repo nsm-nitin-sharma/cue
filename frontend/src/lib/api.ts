@@ -169,6 +169,8 @@ export async function addManualProductRemote(payload: {
   stock: number;
   low_stock_threshold: number;
   aliases: string[];
+  barcode?: string;
+  size_label?: string;
 }) {
   return apiFetch<{ product: Record<string, unknown> }>("/inventory/products", {
     method: "POST",
@@ -235,6 +237,8 @@ export async function updateProductRemote(
     stock?: number;
     low_stock_threshold?: number;
     aliases?: string[];
+    barcode?: string;
+    size_label?: string;
   }
 ) {
   return apiFetch<{ product: Record<string, unknown> }>(
@@ -354,5 +358,179 @@ export async function loginAsEvaluatorRemote(): Promise<{
 }> {
   return apiFetch("/evaluator/login", {
     method: "POST",
+  });
+}
+
+export interface EnterpriseInsights {
+  date: string;
+  today_sales_count: number;
+  today_revenue: number;
+  today_collected: number;
+  today_credit: number;
+  today_expenses: number;
+  today_estimated_profit: number;
+  inventory_value: number;
+  low_stock_items: {
+    id: string;
+    name: string;
+    stock: number;
+    threshold: number;
+    unit: string;
+    cost_price: number;
+    suggested_reorder_qty: number;
+    estimated_cost: number;
+  }[];
+  dead_stock_items: {
+    id: string;
+    name: string;
+    stock: number;
+    unit: string;
+    tied_up_value: number;
+  }[];
+  expiring_soon: {
+    id: string;
+    name: string;
+    stock: number;
+    expiry_date: string;
+  }[];
+  total_receivable: number;
+  total_payable: number;
+  top_due_customers: { id: string; name: string; phone: string; balance: number }[];
+  briefing_text: string;
+}
+
+export interface ScannedBillItem {
+  spoken_name: string;
+  matched_product_id: string | null;
+  matched_product_name: string | null;
+  quantity: number;
+  unit: BaseUnit;
+  unit_cost: number;
+  line_total: number;
+}
+
+export interface ShiftRecord {
+  id: string;
+  opening_cash: number;
+  expected_cash?: number | null;
+  live_expected_cash?: number | null;
+  counted_cash?: number | null;
+  variance?: number | null;
+  status: "open" | "closed";
+  notes?: string | null;
+  opened_at: string;
+  closed_at?: string | null;
+}
+
+export async function fetchEnterpriseInsights(): Promise<EnterpriseInsights> {
+  return apiFetch<EnterpriseInsights>("/enterprise/insights");
+}
+
+export async function scanSupplierBillRemote(imageFile: File): Promise<{
+  gemini_configured: boolean;
+  supplier_name: string | null;
+  items: ScannedBillItem[];
+  note: string | null;
+}> {
+  const form = new FormData();
+  form.append("image", imageFile);
+  return apiFetch("/enterprise/scan-bill", {
+    method: "POST",
+    body: form,
+  });
+}
+
+export async function fetchShiftsRemote(): Promise<{
+  migration_required: boolean;
+  active_shift: ShiftRecord | null;
+  shifts: ShiftRecord[];
+}> {
+  return apiFetch("/enterprise/shifts");
+}
+
+export async function openShiftRemote(opening_cash: number, notes?: string) {
+  return apiFetch<{ shift: ShiftRecord }>("/enterprise/shifts/open", {
+    method: "POST",
+    body: JSON.stringify({ opening_cash, notes }),
+  });
+}
+
+export async function closeShiftRemote(counted_cash: number, notes?: string) {
+  return apiFetch<{ shift: ShiftRecord }>("/enterprise/shifts/close", {
+    method: "POST",
+    body: JSON.stringify({ counted_cash, notes }),
+  });
+}
+
+export async function fetchAuditLogRemote(): Promise<{
+  events: {
+    id: string;
+    kind: string;
+    title: string;
+    detail: string;
+    status: string;
+    created_at: string;
+  }[];
+}> {
+  return apiFetch("/enterprise/audit-log");
+}
+
+export interface BarcodeLookupResponse {
+  found_in_store: boolean;
+  barcode: string;
+  product: {
+    id: string;
+    sku_code: string;
+    barcode: string;
+    size_label?: string;
+    name: string;
+    category: string;
+    base_unit: BaseUnit;
+    cost_price: number;
+    selling_price: number;
+    stock: number;
+  } | null;
+  suggestion: {
+    name: string;
+    brand: string;
+    category: string;
+    base_unit: BaseUnit;
+    size_label?: string;
+    pack_label: string;
+    image_url?: string | null;
+    source: string;
+  } | null;
+}
+
+export async function lookupBarcodeRemote(barcode: string): Promise<BarcodeLookupResponse> {
+  return apiFetch<BarcodeLookupResponse>(`/enterprise/barcode/${encodeURIComponent(barcode.trim())}`);
+}
+
+export async function posCheckoutRemote(payload: {
+  items: { product_id: string; quantity: number; unit_price: number }[];
+  payment_status: "paid" | "partial" | "credit";
+  payment_method: "cash" | "upi" | "bank" | "credit";
+  paid_amount?: number;
+  customer_id?: string;
+  notes?: string;
+}) {
+  return apiFetch<{
+    status: string;
+    items_count: number;
+    total_amount: number;
+    sale_ids: string[];
+  }>("/enterprise/pos-checkout", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function posReceiveRemote(payload: {
+  items: { product_id: string; quantity: number; unit_cost: number }[];
+  notes?: string;
+}) {
+  return apiFetch<{ status: string; items_count: number }>("/enterprise/pos-receive", {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }
