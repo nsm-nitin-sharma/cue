@@ -365,6 +365,7 @@ export default function InventoryPage() {
                   <thead>
                     <tr className="border-b border-rule bg-paper/70 text-[11px] font-mono uppercase tracking-wider text-ink-muted">
                       <th className="py-3 px-4">Product</th>
+                      <th className="py-3 px-4">Size</th>
                       <th className="py-3 px-4">Verified Aliases</th>
                       <th className="py-3 px-4 text-right">Cost</th>
                       <th className="py-3 px-4 text-right">Selling</th>
@@ -376,7 +377,7 @@ export default function InventoryPage() {
                   <tbody className="divide-y divide-rule text-sm">
                     {filteredProducts.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="py-10 px-4 text-center text-xs text-ink-muted">
+                        <td colSpan={8} className="py-10 px-4 text-center text-xs text-ink-muted">
                           Your inventory is empty. Add your first item above or speak to Cue: &ldquo;20 Maggi 14 ke rate par aayi&rdquo;.
                         </td>
                       </tr>
@@ -386,17 +387,19 @@ export default function InventoryPage() {
                       return (
                         <tr key={p.id} className="hover:bg-paper/60 transition-colors">
                           <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <p className="font-medium text-ink">{p.name}</p>
-                              {p.sizeLabel && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-paper-subtle border border-rule text-ink-secondary">
-                                  {p.sizeLabel}
-                                </span>
-                              )}
-                            </div>
+                            <p className="font-medium text-ink">{p.name}</p>
                             <p className="text-[11px] font-mono text-ink-muted">
                               {p.skuCode} · {p.category}
                             </p>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            {p.sizeLabel ? (
+                              <span className="px-2 py-0.5 rounded-md text-xs font-mono bg-paper-subtle border border-rule text-ink">
+                                {p.sizeLabel}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-ink-faint">—</span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4">
                             <div className="flex flex-wrap gap-1.5">

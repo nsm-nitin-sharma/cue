@@ -593,3 +593,57 @@ def pos_cart_checkout(
         "total_amount": grand_total,
         "sale_ids": sale_ids,
     }
+
+
+class PosReceiveLine(BaseModel):
+    product_id: str = Field(min_length=4, max_length=64)
+    quantity: float = Field(gt=0, le=10000)
+    unit_cost: float = Field(ge=0, le=1000000)
+
+
+class PosReceiveRequest(BaseModel):
+    items: list[PosReceiveLine] = Field(min_length=1, max_length=50)
+    notes: str | None = Field(default=None, max_length=240)
+
+
+@router.post("/pos-receive")
+def pos_batch_receive(
+    req: PosReceiveRequest,
+    user: dict = Depends(get_current_user),
+    business_id: str = Depends(get_active_business_id),
+) -> dict[str, Any]:
+    """Fast direct stock-receive for barcode POS batches (bypasses LLM latency)."""
+    db = get_admin_supabase()
+    tx = TransactionEngine(db)
+    today_str = get_business_today("Asia/Kolkata").isoformat()
+
+    prods = (
+        db.table("products")
+        .select("id, name, base_unit")
+        .eq("business_id", business_id)
+        .eq("is_active", True)
+        .execute()
+        .data
+        or []
+    )
+    prod_map = {str(p["id"]): p for p in prods}
+
+    received_count = 0
+    for line in req.items:
+        p = prod_map.get(line.product_id)
+        if not p:
+            raise HTTPException(status_code=404, detail=f"Product {line.product_id} not found.")
+        tx.receive_stock(
+            business_id=business_id,
+            user_id=user["user_id"],
+            product_id=str(p["id"]),
+            quantity=line.quantity,
+            unit=str(p.get("base_unit") or "piece"),
+            unit_cost=line.unit_cost,
+            transaction_date=today_str,
+            operation_id=str(uuid.uuid4()),
+            notes=req.notes or "Barcode POS Stock Receive",
+        )
+        received_count += 1
+
+    return {"status": "executed", "items_count": received_count}

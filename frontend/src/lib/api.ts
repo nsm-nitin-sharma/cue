@@ -524,3 +524,13 @@ export async function posCheckoutRemote(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export async function posReceiveRemote(payload: {
+  items: { product_id: string; quantity: number; unit_cost: number }[];
+  notes?: string;
+}) {
+  return apiFetch<{ status: string; items_count: number }>("/enterprise/pos-receive", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

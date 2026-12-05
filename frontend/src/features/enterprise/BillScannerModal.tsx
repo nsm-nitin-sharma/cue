@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { BrowserMultiFormatReader } from "@zxing/browser";
-import { BarcodeFormat, DecodeHintType } from "@zxing/library";
+import { BarcodeDetector } from "barcode-detector/ponyfill";
 import {
   Camera,
   QrCode,
@@ -24,6 +23,7 @@ import {
 import {
   lookupBarcodeRemote,
   posCheckoutRemote,
+  posReceiveRemote,
   scanSupplierBillRemote,
   type ScannedBillItem,
 } from "@/lib/api";
@@ -408,58 +408,55 @@ export function BillScannerModal({
         playScanningPulse(soundMuted);
       }, 1250);
 
-      // 1. Hardware-accelerated native BarcodeDetector (Chrome Android / Edge / Desktop Chrome)
-      const win = window as unknown as {
-        BarcodeDetector?: new (opts: { formats: string[] }) => {
-          detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
-        };
-      };
-      if (win.BarcodeDetector) {
-        const detector = new win.BarcodeDetector({
-          formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"],
-        });
-        let busy = false;
-        timerRef.current = window.setInterval(async () => {
-          if (busy || !videoRef.current || videoRef.current.readyState < 2) return;
-          busy = true;
-          try {
-            const found = await detector.detect(videoRef.current);
+      // ZXing-C++ WebAssembly BarcodeDetector (instant on Android, iOS, Windows, macOS)
+      // Alternates raw center-ROI crop and high-contrast grayscale crop to beat plastic glare
+      const detector = new BarcodeDetector({
+        formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"],
+      });
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      let busy = false;
+      let frameTick = 0;
+
+      timerRef.current = window.setInterval(async () => {
+        if (busy || !videoRef.current || videoRef.current.readyState < 2) return;
+        const vid = videoRef.current;
+        const vw = vid.videoWidth;
+        const vh = vid.videoHeight;
+        if (!vw || !vh) return;
+        busy = true;
+        frameTick += 1;
+        try {
+          if (ctx) {
+            const cropW = Math.round(vw * 0.82);
+            const cropH = Math.round(vh * 0.65);
+            const sx = Math.round((vw - cropW) / 2);
+            const sy = Math.round((vh - cropH) / 2);
+            const targetW = Math.min(960, cropW);
+            const targetH = Math.round((cropH / cropW) * targetW);
+            if (canvas.width !== targetW || canvas.height !== targetH) {
+              canvas.width = targetW;
+              canvas.height = targetH;
+            }
+            ctx.filter = frameTick % 2 === 0 ? "contrast(1.65) grayscale(1)" : "none";
+            ctx.drawImage(vid, sx, sy, cropW, cropH, 0, 0, targetW, targetH);
+            const found = await detector.detect(canvas);
+            if (found.length > 0 && found[0].rawValue) {
+              handleBarcodeDetected(found[0].rawValue);
+              return;
+            }
+          } else {
+            const found = await detector.detect(vid);
             if (found.length > 0 && found[0].rawValue) {
               handleBarcodeDetected(found[0].rawValue);
             }
-          } catch {
-            // ignore transient frame read error
-          } finally {
-            busy = false;
           }
-        }, 85);
-        return;
-      }
-
-      // 2. Tuned ZXing fallback for iOS Safari / Firefox
-      const hints = new Map<DecodeHintType, unknown>();
-      hints.set(DecodeHintType.POSSIBLE_FORMATS, [
-        BarcodeFormat.EAN_13,
-        BarcodeFormat.EAN_8,
-        BarcodeFormat.UPC_A,
-        BarcodeFormat.UPC_E,
-        BarcodeFormat.CODE_128,
-        BarcodeFormat.CODE_39,
-        BarcodeFormat.ITF,
-        BarcodeFormat.QR_CODE,
-      ]);
-      hints.set(DecodeHintType.TRY_HARDER, true);
-
-      const reader = new BrowserMultiFormatReader(hints, {
-        delayBetweenScanAttempts: 60,
-        delayBetweenScanSuccess: 900,
-      });
-      const controls = await reader.decodeFromStream(stream, videoRef.current, (result) => {
-        if (result) {
-          handleBarcodeDetected(result.getText());
+        } catch {
+          // ignore transient frame error
+        } finally {
+          busy = false;
         }
-      });
-      controlsRef.current = controls;
+      }, 65);
     } catch {
       stopCamera();
       playScanError(soundMuted);
@@ -527,8 +524,7 @@ export function BillScannerModal({
             customer_id: payMethod === "credit" ? selectedCustomerId : undefined,
             notes: "Mobile/POS Barcode Checkout",
           });
-          await refreshWorkspace();
-          broadcastWorkspaceSync();
+          void refreshWorkspace().then(() => broadcastWorkspaceSync());
         } else {
           for (const l of cart) {
             await submitCommand(
@@ -539,12 +535,23 @@ export function BillScannerModal({
         playScanSuccess(soundMuted);
         setStatusNote({ tone: "sage", text: `Sold ${cart.length} item(s) & synced across all devices!` });
       } else {
-        for (const l of cart) {
-          await submitCommand(
-            `${l.quantity} ${l.product.baseUnit} ${l.product.name} aaya hai ${l.unitPrice} rupaye ke rate par`
-          );
+        if (isLiveBackend) {
+          await posReceiveRemote({
+            items: cart.map((l) => ({
+              product_id: l.product.id,
+              quantity: l.quantity,
+              unit_cost: l.unitPrice,
+            })),
+            notes: "Barcode POS Stock Receive",
+          });
+          void refreshWorkspace().then(() => broadcastWorkspaceSync());
+        } else {
+          for (const l of cart) {
+            await submitCommand(
+              `${l.quantity} ${l.product.baseUnit} ${l.product.name} aaya hai ${l.unitPrice} rupaye ke rate par`
+            );
+          }
         }
-        broadcastWorkspaceSync();
         playScanSuccess(soundMuted);
         setStatusNote({ tone: "sage", text: `Received ${cart.length} item(s) into stock & synced!` });
       }
