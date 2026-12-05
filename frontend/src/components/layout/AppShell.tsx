@@ -406,8 +406,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs bg-paper-elevated/95 border border-rule hover:border-vermilion/40 text-ink-secondary hover:text-ink shadow-slip transition-colors"
-              title="Scan Supplier Bill or Barcode"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs bg-paper-elevated/95 border border-rule hover:border-vermilion/40 text-ink-secondary hover:text-ink shadow-slip transition-colors"
+              title="Scan Barcode or Supplier Bill"
             >
               <Camera className="w-3.5 h-3.5 text-vermilion" />
               <span className="hidden lg:inline">Scan</span>

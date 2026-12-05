@@ -16,8 +16,8 @@ _PROMPTS_BY_LANG: dict[str, str] = {
         "Terms: pieces, packets, kg, 70 gram, 250 gram, 500 gram, 750ml, litre, box, cash, online, GPay, Google Pay, PhonePe, Paytm, credit, 5000 each, 10000, sold, received, damaged, expired, returned."
     ),
     "hi": (
-        "किराना दुकान हिसाब: मैगी मसाला, कोक, पेप्सी, चीनी, टाटा नमक, फॉर्च्यून तेल, अमूल दूध। "
-        "बिक गई, उधार, कैश, ऑनलाइन यूपीआई, जीपे, खर्चा, डैमेज, एक्सपायर, वापस, स्टॉक।"
+        "किराना दुकान हिसाब, बिजली का बिल, उधार पेंडिंग, मैगी मसाला, कोक, पेप्सी, चीनी, टाटा नमक, फॉर्च्यून तेल, अमूल दूध, "
+        "बिक गई, कैश, ऑनलाइन यूपीआई, जीपे, खर्चा, डैमेज, एक्सपायर, वापस, स्टॉक।"
     ),
     "hinglish": (
         "Maggie Masala 70 gram, 250 gram, 500 gram packet, Coca-Cola 750ml, Pepsi, Chini kg, "

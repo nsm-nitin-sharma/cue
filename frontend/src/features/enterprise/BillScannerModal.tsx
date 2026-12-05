@@ -1,11 +1,58 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { Camera, QrCode, Upload, Check, X, Loader2, Sparkles, Plus, ShoppingBag } from "lucide-react";
-import { scanSupplierBillRemote, type ScannedBillItem } from "@/lib/api";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { BrowserMultiFormatReader } from "@zxing/browser";
+import {
+  Camera,
+  QrCode,
+  Upload,
+  Check,
+  X,
+  Loader2,
+  Sparkles,
+  Plus,
+  Minus,
+  Trash2,
+  ShoppingCart,
+  PackagePlus,
+  StopCircle,
+  Volume2,
+} from "lucide-react";
+import {
+  lookupBarcodeRemote,
+  posCheckoutRemote,
+  scanSupplierBillRemote,
+  type ScannedBillItem,
+} from "@/lib/api";
 import { formatINR } from "@/lib/format";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
-import type { Product } from "@/types/cue";
+import type { BaseUnit, Product } from "@/types/cue";
+
+interface CartLine {
+  product: Product;
+  quantity: number;
+  unitPrice: number;
+}
+
+function playPosBeep() {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(1320, ctx.currentTime);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.11);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.12);
+    if (navigator.vibrate) navigator.vibrate(45);
+  } catch {
+    // ignore audio/vibrate restrictions
+  }
+}
 
 export function BillScannerModal({
   open,
@@ -14,20 +61,317 @@ export function BillScannerModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const { products, isLiveBackend, submitCommand, addManualProduct } = useCueWorkspace();
-  const [tab, setTab] = useState<"invoice" | "barcode">("invoice");
+  const {
+    products,
+    customers,
+    isLiveBackend,
+    submitCommand,
+    addManualProduct,
+    refreshWorkspace,
+    broadcastWorkspaceSync,
+  } = useCueWorkspace();
+
+  const [tab, setTab] = useState<"pos" | "invoice">("pos");
+  const [posMode, setPosMode] = useState<"sell" | "receive">("sell");
+  const [barcodeInput, setBarcodeInput] = useState("");
+  const [cameraActive, setCameraActive] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [statusNote, setStatusNote] = useState<{ tone: "sage" | "ochre" | "crimson"; text: string } | null>(null);
+
+  // Selling / Receive Cart
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [payMethod, setPayMethod] = useState<"cash" | "upi" | "credit">("cash");
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
+  const [checkingOut, setCheckingOut] = useState(false);
+
+  // Auto-filled New Scanned Product Draft (when barcode not in store)
+  const [newProdDraft, setNewProdDraft] = useState<{
+    barcode: string;
+    name: string;
+    category: string;
+    baseUnit: BaseUnit;
+    costPrice: string;
+    sellingPrice: string;
+    openingStock: string;
+    sourceLabel?: string;
+    imageUrl?: string | null;
+  } | null>(null);
+
+  // Invoice OCR state
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [supplierName, setSupplierName] = useState<string | null>(null);
   const [items, setItems] = useState<ScannedBillItem[]>([]);
   const [receiving, setReceiving] = useState(false);
-  const [barcodeInput, setBarcodeInput] = useState("");
-  const [matchedBarcodeProd, setMatchedBarcodeProd] = useState<Product | null>(null);
-  const [cameraActive, setCameraActive] = useState(false);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const fileRef = useRef<HTMLInputElement | null>(null);
 
-  if (!open) return null;
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const controlsRef = useRef<{ stop: () => void } | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const lastScanRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const stopCamera = useCallback(() => {
+    try {
+      controlsRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    controlsRef.current = null;
+    if (videoRef.current?.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach((t) => t.stop());
+      videoRef.current.srcObject = null;
+    }
+    setCameraActive(false);
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      stopCamera();
+      setStatusNote(null);
+    } else if (tab === "pos") {
+      window.setTimeout(() => inputRef.current?.focus(), 120);
+    }
+  }, [open, stopCamera, tab]);
+
+  const addProductToCart = useCallback(
+    (prod: Product) => {
+      setCart((prev) => {
+        const existing = prev.find((l) => l.product.id === prod.id);
+        if (posMode === "sell" && ((existing?.quantity ?? 0) + 1) > prod.stock) {
+          setStatusNote({
+            tone: "crimson",
+            text: `Only ${prod.stock} ${prod.baseUnit} of ${prod.name} in stock.`,
+          });
+          return prev;
+        }
+        if (existing) {
+          return prev.map((l) =>
+            l.product.id === prod.id ? { ...l, quantity: l.quantity + 1 } : l
+          );
+        }
+        return [
+          ...prev,
+          {
+            product: prod,
+            quantity: 1,
+            unitPrice: posMode === "sell" ? prod.sellingPrice : prod.costPrice,
+          },
+        ];
+      });
+      setStatusNote({
+        tone: "sage",
+        text: `Scanned ${prod.name} (${posMode === "sell" ? formatINR(prod.sellingPrice) : "Added to receive batch"})`,
+      });
+    },
+    [posMode]
+  );
+
+  const handleBarcodeDetected = useCallback(
+    async (rawCode: string) => {
+      const code = rawCode.trim();
+      if (!code) return;
+      const now = Date.now();
+      if (lastScanRef.current.code === code && now - lastScanRef.current.at < 1600) {
+        return;
+      }
+      lastScanRef.current = { code, at: now };
+      playPosBeep();
+      setBarcodeInput(code);
+      setStatusNote(null);
+
+      // 1. Check local synced inventory first for zero-latency scan
+      const norm = code.replace(/^0+/, "") || code;
+      const localMatch = products.find((p) => {
+        const bc = (p.barcode || "").trim();
+        const sku = p.skuCode.trim();
+        return (
+          (bc && (bc === code || (bc.replace(/^0+/, "") || bc) === norm)) ||
+          sku.toLowerCase() === code.toLowerCase() ||
+          p.aliases.some((a) => a.toLowerCase() === code.toLowerCase())
+        );
+      });
+      if (localMatch) {
+        addProductToCart(localMatch);
+        setBarcodeInput("");
+        return;
+      }
+
+      // 2. Query backend (checks DB + free Open Food Facts auto-fill)
+      setLookingUp(true);
+      try {
+        if (isLiveBackend) {
+          const res = await lookupBarcodeRemote(code);
+          if (res.found_in_store && res.product) {
+            const mapped: Product = {
+              id: res.product.id,
+              skuCode: res.product.sku_code,
+              barcode: res.product.barcode,
+              name: res.product.name,
+              category: res.product.category,
+              baseUnit: res.product.base_unit,
+              costPrice: res.product.cost_price,
+              sellingPrice: res.product.selling_price,
+              stock: res.product.stock,
+              lowStockThreshold: 5,
+              aliases: [],
+            };
+            addProductToCart(mapped);
+            setBarcodeInput("");
+            return;
+          }
+          setNewProdDraft({
+            barcode: code,
+            name: res.suggestion?.name || "",
+            category: res.suggestion?.category || "General",
+            baseUnit: res.suggestion?.base_unit || "piece",
+            costPrice: "",
+            sellingPrice: "",
+            openingStock: posMode === "receive" ? "10" : "1",
+            sourceLabel: res.suggestion ? "Auto-filled via Open Food Facts" : "New barcode — enter details",
+            imageUrl: res.suggestion?.image_url,
+          });
+          setStatusNote({
+            tone: "ochre",
+            text: res.suggestion
+              ? `Found "${res.suggestion.name}"! Enter MRP & stock to add.`
+              : `Barcode ${code} not in inventory. Enter product details & MRP.`,
+          });
+          return;
+        }
+      } catch {
+        // fallback below
+      } finally {
+        setLookingUp(false);
+      }
+
+      setNewProdDraft({
+        barcode: code,
+        name: "",
+        category: "General",
+        baseUnit: "piece",
+        costPrice: "",
+        sellingPrice: "",
+        openingStock: "1",
+        sourceLabel: "New barcode — enter details",
+      });
+    },
+    [addProductToCart, isLiveBackend, posMode, products]
+  );
+
+  const startCameraScanner = async () => {
+    setStatusNote(null);
+    setCameraActive(true);
+    try {
+      const reader = new BrowserMultiFormatReader();
+      // Give React 1 tick to mount <video>
+      await new Promise((r) => setTimeout(r, 80));
+      if (!videoRef.current) {
+        setCameraActive(false);
+        return;
+      }
+      const controls = await reader.decodeFromConstraints(
+        { video: { facingMode: { ideal: "environment" } } },
+        videoRef.current,
+        (result) => {
+          if (result) {
+            handleBarcodeDetected(result.getText());
+          }
+        }
+      );
+      controlsRef.current = controls;
+    } catch {
+      setCameraActive(false);
+      setStatusNote({
+        tone: "crimson",
+        text: "Camera unavailable or permission denied. Use USB barcode gun or type barcode.",
+      });
+    }
+  };
+
+  const handleSaveNewProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newProdDraft || !newProdDraft.name.trim()) return;
+    const mrp = Number(newProdDraft.sellingPrice || 0);
+    const cost = Number(newProdDraft.costPrice || (mrp > 0 ? Math.round(mrp * 0.85) : 0));
+    const stock = Math.max(0, Number(newProdDraft.openingStock || 1));
+    const cleanSku =
+      newProdDraft.name
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 6) || "ITEM";
+
+    addManualProduct({
+      skuCode: `${cleanSku}-${newProdDraft.barcode.slice(-4)}`,
+      barcode: newProdDraft.barcode,
+      name: newProdDraft.name.trim(),
+      category: newProdDraft.category.trim() || "General",
+      baseUnit: newProdDraft.baseUnit,
+      costPrice: cost,
+      sellingPrice: mrp,
+      stock,
+      lowStockThreshold: 5,
+      aliases: [newProdDraft.barcode],
+    });
+    setStatusNote({
+      tone: "sage",
+      text: `Added "${newProdDraft.name.trim()}" (${stock} ${newProdDraft.baseUnit} @ ${formatINR(mrp)}) to inventory & synced!`,
+    });
+    setNewProdDraft(null);
+    setBarcodeInput("");
+  };
+
+  const handleConfirmPosAction = async () => {
+    if (cart.length === 0) return;
+    if (posMode === "sell" && payMethod === "credit" && !selectedCustomerId) {
+      setStatusNote({ tone: "crimson", text: "Please select a customer for Udhaar checkout." });
+      return;
+    }
+    setCheckingOut(true);
+    setStatusNote(null);
+    try {
+      if (posMode === "sell") {
+        if (isLiveBackend) {
+          await posCheckoutRemote({
+            items: cart.map((l) => ({
+              product_id: l.product.id,
+              quantity: l.quantity,
+              unit_price: l.unitPrice,
+            })),
+            payment_status: payMethod === "credit" ? "credit" : "paid",
+            payment_method: payMethod,
+            customer_id: payMethod === "credit" ? selectedCustomerId : undefined,
+            notes: "Mobile/POS Barcode Checkout",
+          });
+          await refreshWorkspace();
+          broadcastWorkspaceSync();
+        } else {
+          for (const l of cart) {
+            await submitCommand(
+              `${l.quantity} ${l.product.baseUnit} ${l.product.name} ${payMethod === "upi" ? "online" : "cash"} mein bik gayi`
+            );
+          }
+        }
+        setStatusNote({ tone: "sage", text: `Sold ${cart.length} item(s) & synced across all devices!` });
+      } else {
+        for (const l of cart) {
+          await submitCommand(
+            `${l.quantity} ${l.product.baseUnit} ${l.product.name} aaya hai ${l.unitPrice} rupaye ke rate par`
+          );
+        }
+        broadcastWorkspaceSync();
+        setStatusNote({ tone: "sage", text: `Received ${cart.length} item(s) into stock & synced!` });
+      }
+      setCart([]);
+    } catch (err) {
+      setStatusNote({
+        tone: "crimson",
+        text: err instanceof Error ? err.message : "Checkout failed. Please retry.",
+      });
+    } finally {
+      setCheckingOut(false);
+    }
+  };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -77,91 +421,61 @@ export function BillScannerModal({
           );
         }
       }
+      broadcastWorkspaceSync();
       onClose();
     } finally {
       setReceiving(false);
     }
   };
 
-  const lookupBarcode = (codeRaw: string) => {
-    const code = codeRaw.trim().toLowerCase();
-    if (!code) {
-      setMatchedBarcodeProd(null);
-      return;
-    }
-    const found =
-      products.find(
-        (p) =>
-          p.skuCode.toLowerCase() === code ||
-          p.aliases.some((a) => a.toLowerCase() === code) ||
-          p.name.toLowerCase().includes(code)
-      ) || null;
-    setMatchedBarcodeProd(found);
-  };
+  if (!open) return null;
 
-  const startCameraBarcode = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-      setCameraActive(true);
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-      const win = window as unknown as {
-        BarcodeDetector?: new (opts: { formats: string[] }) => {
-          detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
-        };
-      };
-      if (win.BarcodeDetector && videoRef.current) {
-        const detector = new win.BarcodeDetector({
-          formats: ["ean_13", "ean_8", "upc_a", "code_128", "qr_code"],
-        });
-        const tick = async () => {
-          if (!videoRef.current || !videoRef.current.srcObject) return;
-          try {
-            const detected = await detector.detect(videoRef.current);
-            if (detected.length > 0 && detected[0].rawValue) {
-              const code = detected[0].rawValue;
-              setBarcodeInput(code);
-              lookupBarcode(code);
-              stream.getTracks().forEach((t) => t.stop());
-              setCameraActive(false);
-              return;
-            }
-          } catch {
-            // ignore frame detection error
-          }
-          requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }
-    } catch {
-      setScanError("Camera access unavailable. Type or scan with a USB barcode gun below.");
-    }
-  };
+  const cartTotal = cart.reduce((acc, l) => acc + l.quantity * l.unitPrice, 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 backdrop-blur-sm p-4">
-      <div className="w-full max-w-lg bg-paper-elevated border border-rule-strong rounded-2xl shadow-dock overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-rule flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/45 backdrop-blur-sm sm:p-4">
+      <div className="w-full h-[92vh] sm:h-auto sm:max-h-[88vh] sm:max-w-xl bg-paper-elevated border border-rule-strong rounded-t-2xl sm:rounded-2xl shadow-dock flex flex-col overflow-hidden">
+        {/* Header */}
+        <div className="px-4 sm:px-5 py-3.5 border-b border-rule flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-vermilion" />
-            <h2 className="text-sm font-semibold text-ink">AI Bill & Barcode Scanner</h2>
+            <h2 className="text-sm font-semibold text-ink">POS Barcode &amp; AI Bill Scanner</h2>
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              stopCamera();
+              onClose();
+            }}
             className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-subtle"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="px-5 pt-3 flex gap-2 border-b border-rule bg-paper-subtle">
+        {/* Top Tabs */}
+        <div className="px-4 sm:px-5 flex gap-3 border-b border-rule bg-paper-subtle shrink-0">
           <button
             type="button"
-            onClick={() => setTab("invoice")}
-            className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors ${
+            onClick={() => setTab("pos")}
+            className={`px-2 py-2.5 text-xs font-medium border-b-2 transition-colors ${
+              tab === "pos"
+                ? "border-vermilion text-ink"
+                : "border-transparent text-ink-muted hover:text-ink"
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <QrCode className="w-3.5 h-3.5" />
+              Barcode POS &amp; Add
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              stopCamera();
+              setTab("invoice");
+            }}
+            className={`px-2 py-2.5 text-xs font-medium border-b-2 transition-colors ${
               tab === "invoice"
                 ? "border-vermilion text-ink"
                 : "border-transparent text-ink-muted hover:text-ink"
@@ -169,27 +483,344 @@ export function BillScannerModal({
           >
             <span className="inline-flex items-center gap-1.5">
               <Camera className="w-3.5 h-3.5" />
-              Supplier Bill OCR (Gemini Vision)
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("barcode")}
-            className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors ${
-              tab === "barcode"
-                ? "border-vermilion text-ink"
-                : "border-transparent text-ink-muted hover:text-ink"
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <QrCode className="w-3.5 h-3.5" />
-              Barcode Quick-Ring
+              Supplier Bill OCR
             </span>
           </button>
         </div>
 
-        <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
-          {tab === "invoice" ? (
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          {tab === "pos" ? (
+            <>
+              {/* Sell vs Receive Switch */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex p-0.5 rounded-xl bg-paper border border-rule">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPosMode("sell");
+                      setCart([]);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                      posMode === "sell" ? "bg-ink text-paper" : "text-ink-secondary"
+                    }`}
+                  >
+                    <ShoppingCart className="w-3.5 h-3.5" />
+                    Sell Cart
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPosMode("receive");
+                      setCart([]);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                      posMode === "receive" ? "bg-sage text-white" : "text-ink-secondary"
+                    }`}
+                  >
+                    <PackagePlus className="w-3.5 h-3.5" />
+                    Receive Stock
+                  </button>
+                </div>
+
+                <span className="text-[10px] font-mono text-ink-muted inline-flex items-center gap-1">
+                  <Volume2 className="w-3 h-3 text-sage" />
+                  Live Sync Ready
+                </span>
+              </div>
+
+              {/* USB Barcode Gun Input + Camera Trigger */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleBarcodeDetected(barcodeInput);
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={barcodeInput}
+                  onChange={(e) => setBarcodeInput(e.target.value)}
+                  placeholder="USB barcode gun or type barcode + Enter..."
+                  className="flex-1 px-3 py-2.5 rounded-xl bg-paper border border-rule text-xs font-mono text-ink focus:outline-none focus:border-vermilion"
+                />
+                {!cameraActive ? (
+                  <button
+                    type="button"
+                    onClick={startCameraScanner}
+                    className="px-3.5 py-2.5 rounded-xl bg-ink text-paper text-xs font-medium inline-flex items-center gap-1.5 shrink-0"
+                  >
+                    <Camera className="w-4 h-4" />
+                    <span>Scan Cam</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={stopCamera}
+                    className="px-3.5 py-2.5 rounded-xl bg-crimson text-white text-xs font-medium inline-flex items-center gap-1.5 shrink-0"
+                  >
+                    <StopCircle className="w-4 h-4" />
+                    <span>Stop</span>
+                  </button>
+                )}
+              </form>
+
+              {/* Camera Preview */}
+              {cameraActive && (
+                <div className="relative rounded-2xl overflow-hidden border border-rule-strong bg-black">
+                  <video
+                    ref={videoRef}
+                    className="w-full h-52 sm:h-56 object-cover"
+                    muted
+                    playsInline
+                  />
+                  <div className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-vermilion/80 shadow-[0_0_8px_rgba(194,65,12,0.9)]" />
+                  <span className="absolute bottom-2 left-3 text-[10px] font-mono px-2 py-0.5 rounded bg-black/60 text-white">
+                    Point camera at barcode — continuous scan active
+                  </span>
+                </div>
+              )}
+
+              {lookingUp && (
+                <div className="flex items-center gap-2 text-xs text-ink-secondary">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-vermilion" />
+                  Looking up barcode in store &amp; global catalog...
+                </div>
+              )}
+
+              {statusNote && (
+                <p
+                  className={`text-xs px-3 py-2 rounded-xl border ${
+                    statusNote.tone === "sage"
+                      ? "bg-sage-soft text-sage border-sage/25"
+                      : statusNote.tone === "crimson"
+                        ? "bg-crimson-soft text-crimson border-crimson/25"
+                        : "bg-ochre-soft text-ochre border-ochre/25"
+                  }`}
+                >
+                  {statusNote.text}
+                </p>
+              )}
+
+              {/* New Product Auto-Fill Form (when unknown barcode scanned) */}
+              {newProdDraft && (
+                <form
+                  onSubmit={handleSaveNewProduct}
+                  className="p-4 rounded-2xl bg-paper border border-vermilion/35 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-mono uppercase tracking-wider text-vermilion">
+                        {newProdDraft.sourceLabel} · {newProdDraft.barcode}
+                      </p>
+                      <h3 className="text-sm font-semibold text-ink">Add New Scanned Product</h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setNewProdDraft(null)}
+                      className="text-ink-muted hover:text-ink"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="sm:col-span-2">
+                      <label className="text-[10px] font-mono text-ink-muted">Product Name</label>
+                      <input
+                        required
+                        value={newProdDraft.name}
+                        onChange={(e) => setNewProdDraft({ ...newProdDraft, name: e.target.value })}
+                        placeholder="e.g. Maggi Masala 70g"
+                        className="w-full mt-0.5 px-3 py-2 rounded-lg bg-paper-elevated border border-rule text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono text-ink-muted">Category</label>
+                      <input
+                        value={newProdDraft.category}
+                        onChange={(e) => setNewProdDraft({ ...newProdDraft, category: e.target.value })}
+                        className="w-full mt-0.5 px-3 py-2 rounded-lg bg-paper-elevated border border-rule text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono text-ink-muted">Unit</label>
+                      <select
+                        value={newProdDraft.baseUnit}
+                        onChange={(e) =>
+                          setNewProdDraft({ ...newProdDraft, baseUnit: e.target.value as BaseUnit })
+                        }
+                        className="w-full mt-0.5 px-3 py-2 rounded-lg bg-paper-elevated border border-rule text-ink"
+                      >
+                        <option value="piece">piece</option>
+                        <option value="packet">packet</option>
+                        <option value="kg">kg</option>
+                        <option value="litre">litre</option>
+                        <option value="box">box</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono text-ink-muted">Selling Price / MRP (₹) *</label>
+                      <input
+                        required
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={newProdDraft.sellingPrice}
+                        onChange={(e) => setNewProdDraft({ ...newProdDraft, sellingPrice: e.target.value })}
+                        placeholder="Enter MRP"
+                        className="w-full mt-0.5 px-3 py-2 rounded-lg bg-paper-elevated border border-rule font-mono text-ink"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono text-ink-muted">Opening Stock Qty *</label>
+                      <input
+                        required
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={newProdDraft.openingStock}
+                        onChange={(e) => setNewProdDraft({ ...newProdDraft, openingStock: e.target.value })}
+                        className="w-full mt-0.5 px-3 py-2 rounded-lg bg-paper-elevated border border-rule font-mono text-ink"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-sage text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Save Product to Inventory
+                  </button>
+                </form>
+              )}
+
+              {/* Scanned Cart Items */}
+              {cart.length > 0 && (
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-ink">
+                      {posMode === "sell" ? "Selling Cart" : "Receive Batch"} ({cart.length} items)
+                    </span>
+                    <span className="font-mono font-bold text-sm text-ink">
+                      {formatINR(cartTotal)}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-rule border border-rule rounded-xl overflow-hidden">
+                    {cart.map((line) => (
+                      <div
+                        key={line.product.id}
+                        className="px-3 py-2.5 bg-paper flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-ink truncate">{line.product.name}</p>
+                          <p className="text-[10px] font-mono text-ink-muted">
+                            {formatINR(line.unitPrice)} / {line.product.baseUnit} · Stock: {line.product.stock}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCart((prev) =>
+                                prev
+                                  .map((l) =>
+                                    l.product.id === line.product.id
+                                      ? { ...l, quantity: Math.max(0, l.quantity - 1) }
+                                      : l
+                                  )
+                                  .filter((l) => l.quantity > 0)
+                              )
+                            }
+                            className="p-1 rounded-md border border-rule bg-paper-elevated"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span className="font-mono font-semibold w-6 text-center">{line.quantity}</span>
+                          <button
+                            type="button"
+                            onClick={() => addProductToCart(line.product)}
+                            className="p-1 rounded-md border border-rule bg-paper-elevated"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCart((prev) => prev.filter((l) => l.product.id !== line.product.id))
+                            }
+                            className="p-1 text-ink-muted hover:text-crimson"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {posMode === "sell" && (
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: "cash", label: "Cash" },
+                          { id: "upi", label: "Online / UPI" },
+                          { id: "credit", label: "Udhaar" },
+                        ] as const
+                      ).map((pm) => (
+                        <button
+                          key={pm.id}
+                          type="button"
+                          onClick={() => setPayMethod(pm.id)}
+                          className={`py-2 rounded-xl text-xs font-medium border ${
+                            payMethod === pm.id
+                              ? "bg-ink text-paper border-ink"
+                              : "bg-paper text-ink-secondary border-rule"
+                          }`}
+                        >
+                          {pm.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {posMode === "sell" && payMethod === "credit" && (
+                    <select
+                      value={selectedCustomerId}
+                      onChange={(e) => setSelectedCustomerId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-paper border border-rule text-xs text-ink"
+                    >
+                      <option value="">Select Khata Customer...</option>
+                      {customers.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} (Due {formatINR(c.outstandingBalance)})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={checkingOut}
+                    onClick={handleConfirmPosAction}
+                    className={`w-full py-3 px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 ${
+                      posMode === "sell" ? "bg-ink text-paper" : "bg-sage text-white"
+                    }`}
+                  >
+                    {checkingOut ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Check className="w-4 h-4" />
+                    )}
+                    {posMode === "sell"
+                      ? `Confirm & Sell (${formatINR(cartTotal)})`
+                      : `Confirm & Receive All (${cart.length} items)`}
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
             <>
               <input
                 ref={fileRef}
@@ -263,83 +894,11 @@ export function BillScannerModal({
                     className="w-full py-2.5 px-4 rounded-xl bg-sage text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90"
                   >
                     {receiving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                    Confirm & Receive All into Stock
+                    Confirm &amp; Receive All into Stock
                   </button>
                 </div>
               )}
             </>
-          ) : (
-            <div className="space-y-3">
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={barcodeInput}
-                  onChange={(e) => {
-                    setBarcodeInput(e.target.value);
-                    lookupBarcode(e.target.value);
-                  }}
-                  placeholder="Scan with USB scanner or type SKU / barcode..."
-                  className="flex-1 px-3 py-2 rounded-lg bg-paper border border-rule text-xs text-ink focus:outline-none focus:border-vermilion"
-                />
-                <button
-                  type="button"
-                  onClick={startCameraBarcode}
-                  className="px-3 py-2 rounded-lg bg-ink text-paper text-xs font-medium inline-flex items-center gap-1.5"
-                >
-                  <Camera className="w-3.5 h-3.5" />
-                  Camera
-                </button>
-              </div>
-
-              {cameraActive && (
-                <video
-                  ref={videoRef}
-                  className="w-full h-44 object-cover rounded-xl border border-rule bg-black"
-                  muted
-                  playsInline
-                />
-              )}
-
-              {matchedBarcodeProd ? (
-                <div className="p-3.5 rounded-xl bg-paper border border-sage/30 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-semibold text-ink">{matchedBarcodeProd.name}</p>
-                      <p className="text-[11px] font-mono text-ink-muted">
-                        Stock: {matchedBarcodeProd.stock} {matchedBarcodeProd.baseUnit} · MRP{" "}
-                        {formatINR(matchedBarcodeProd.sellingPrice)}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        submitCommand(`1 ${matchedBarcodeProd.baseUnit} ${matchedBarcodeProd.name} bik gayi`);
-                        onClose();
-                      }}
-                      className="flex-1 py-2 px-3 rounded-lg bg-ink text-paper text-xs font-medium inline-flex items-center justify-center gap-1"
-                    >
-                      <ShoppingBag className="w-3.5 h-3.5" />
-                      Quick Sell 1
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        submitCommand(`10 ${matchedBarcodeProd.baseUnit} ${matchedBarcodeProd.name} aayi hai`);
-                        onClose();
-                      }}
-                      className="flex-1 py-2 px-3 rounded-lg bg-sage text-white text-xs font-medium inline-flex items-center justify-center gap-1"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Receive +10
-                    </button>
-                  </div>
-                </div>
-              ) : barcodeInput.trim() ? (
-                <p className="text-xs text-ink-muted">No catalog item matched &ldquo;{barcodeInput}&rdquo;.</p>
-              ) : null}
-            </div>
           )}
         </div>
       </div>

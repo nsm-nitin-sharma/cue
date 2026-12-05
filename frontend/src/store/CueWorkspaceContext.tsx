@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   clearOfflineQueue,
@@ -148,6 +148,7 @@ interface CueWorkspaceContextValue {
   undoReceipt: (operationId: string) => void;
   syncOfflineQueue: () => Promise<void>;
   addManualProduct: (p: Omit<Product, "id">) => void;
+  broadcastWorkspaceSync: () => void;
   updateProduct: (productId: string, patch: Partial<Omit<Product, "id">>) => Promise<void>;
   addManualExpense: (e: Omit<Expense, "id" | "operationId" | "createdAt" | "status">) => void;
   updateExpense: (expenseId: string, patch: Partial<Omit<Expense, "id" | "operationId" | "createdAt" | "status">>) => Promise<void>;
@@ -416,6 +417,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null);
   const [pendingFlow, setPendingFlow] = useState<PendingFlowState>(null);
   const [isLiveBackend, setIsLiveBackend] = useState<boolean>(false);
+  const [activeBusinessId, setActiveBusinessId] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [authUser, setAuthUser] = useState<{ id: string; email: string; name: string } | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState<boolean>(false);
@@ -505,6 +507,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
       const biz = boot.business as Record<string, unknown> | undefined;
       const sub = boot.subscription as Record<string, unknown> | undefined;
       if (biz) {
+        setActiveBusinessId(String(biz.id ?? ""));
         const plan = (sub?.subscription_plans as Record<string, unknown> | undefined) ?? {};
         const limits = (plan.limits as Record<string, unknown> | undefined) ?? {};
         const code = (plan.code as SubscriptionTierCode | undefined) ?? "free";
@@ -529,6 +532,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
           return {
             id: String(p.id),
             skuCode: String(p.sku_code ?? ""),
+            barcode: p.barcode ? String(p.barcode) : undefined,
             name: String(p.name),
             category: String(p.category ?? "General"),
             baseUnit: (p.base_unit as BaseUnit) ?? "piece",
@@ -718,6 +722,79 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
     });
     return () => sub.subscription.unsubscribe();
   }, [refreshLiveWorkspace]);
+
+  const syncChannelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
+
+  const broadcastWorkspaceSync = useCallback(() => {
+    try {
+      syncChannelRef.current?.send({
+        type: "broadcast",
+        event: "workspace_updated",
+        payload: { ts: Date.now() },
+      });
+    } catch {
+      // ignore broadcast errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isLiveBackend || !supabase || !activeBusinessId) return;
+    const client = supabase;
+    const channel = client
+      .channel(`cue-sync-${activeBusinessId}`)
+      .on("broadcast", { event: "workspace_updated" }, () => {
+        refreshLiveWorkspace();
+      })
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "sales", filter: `business_id=eq.${activeBusinessId}` },
+        () => refreshLiveWorkspace()
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "inventory", filter: `business_id=eq.${activeBusinessId}` },
+        () => refreshLiveWorkspace()
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "products", filter: `business_id=eq.${activeBusinessId}` },
+        () => refreshLiveWorkspace()
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "customers", filter: `business_id=eq.${activeBusinessId}` },
+        () => refreshLiveWorkspace()
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "expenses", filter: `business_id=eq.${activeBusinessId}` },
+        () => refreshLiveWorkspace()
+      )
+      .subscribe();
+
+    syncChannelRef.current = channel;
+
+    const onVisibleOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        refreshLiveWorkspace();
+      }
+    };
+    window.addEventListener("focus", onVisibleOrFocus);
+    document.addEventListener("visibilitychange", onVisibleOrFocus);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        refreshLiveWorkspace();
+      }
+    }, 15000);
+
+    return () => {
+      window.removeEventListener("focus", onVisibleOrFocus);
+      document.removeEventListener("visibilitychange", onVisibleOrFocus);
+      window.clearInterval(intervalId);
+      syncChannelRef.current = null;
+      client.removeChannel(channel);
+    };
+  }, [activeBusinessId, isLiveBackend, refreshLiveWorkspace]);
 
   const activeConversation = useMemo(
     () =>
@@ -1664,6 +1741,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
       );
       speakReply(res.reply, res.language, ttsEnabled);
       await refreshLiveWorkspace();
+      broadcastWorkspaceSync();
 
       if (res.ui_actions && res.ui_actions.length > 0) {
         for (const act of res.ui_actions) {
@@ -2948,8 +3026,12 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
           stock: p.stock,
           low_stock_threshold: p.lowStockThreshold,
           aliases: p.aliases,
+          barcode: p.barcode,
         })
-          .then(() => refreshLiveWorkspace())
+          .then(() => {
+            refreshLiveWorkspace();
+            broadcastWorkspaceSync();
+          })
           .catch(() => setProducts((prev) => [{ ...p, id: `prod-${Date.now()}` }, ...prev]));
         return;
       }
@@ -3606,6 +3688,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
         undoReceipt,
         syncOfflineQueue,
         addManualProduct,
+        broadcastWorkspaceSync,
         updateProduct,
         addManualExpense,
         updateExpense,

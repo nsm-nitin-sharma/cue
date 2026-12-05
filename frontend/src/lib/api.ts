@@ -169,6 +169,7 @@ export async function addManualProductRemote(payload: {
   stock: number;
   low_stock_threshold: number;
   aliases: string[];
+  barcode?: string;
 }) {
   return apiFetch<{ product: Record<string, unknown> }>("/inventory/products", {
     method: "POST",
@@ -469,4 +470,52 @@ export async function fetchAuditLogRemote(): Promise<{
   }[];
 }> {
   return apiFetch("/enterprise/audit-log");
+}
+
+export interface BarcodeLookupResponse {
+  found_in_store: boolean;
+  barcode: string;
+  product: {
+    id: string;
+    sku_code: string;
+    barcode: string;
+    name: string;
+    category: string;
+    base_unit: BaseUnit;
+    cost_price: number;
+    selling_price: number;
+    stock: number;
+  } | null;
+  suggestion: {
+    name: string;
+    brand: string;
+    category: string;
+    base_unit: BaseUnit;
+    pack_label: string;
+    image_url?: string | null;
+    source: string;
+  } | null;
+}
+
+export async function lookupBarcodeRemote(barcode: string): Promise<BarcodeLookupResponse> {
+  return apiFetch<BarcodeLookupResponse>(`/enterprise/barcode/${encodeURIComponent(barcode.trim())}`);
+}
+
+export async function posCheckoutRemote(payload: {
+  items: { product_id: string; quantity: number; unit_price: number }[];
+  payment_status: "paid" | "partial" | "credit";
+  payment_method: "cash" | "upi" | "bank" | "credit";
+  paid_amount?: number;
+  customer_id?: string;
+  notes?: string;
+}) {
+  return apiFetch<{
+    status: string;
+    items_count: number;
+    total_amount: number;
+    sale_ids: string[];
+  }>("/enterprise/pos-checkout", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }

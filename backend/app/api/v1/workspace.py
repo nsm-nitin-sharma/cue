@@ -218,6 +218,13 @@ def add_manual_product(
     )
     for al in req.aliases:
         tx.save_verified_alias(business_id=business_id, product_id=created["product"]["id"], alias_text=al)
+    if req.barcode and req.barcode.strip():
+        try:
+            get_admin_supabase().table("products").update({"barcode": req.barcode.strip()}).eq(
+                "id", created["product"]["id"]
+            ).execute()
+        except Exception:
+            pass
     return created
 
 

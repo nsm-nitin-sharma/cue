@@ -23,6 +23,7 @@ export type BaseUnit = "piece" | "packet" | "kg" | "litre" | "box";
 export interface Product {
   id: string;
   skuCode: string;
+  barcode?: string;
   name: string;
   category: string;
   baseUnit: BaseUnit;
