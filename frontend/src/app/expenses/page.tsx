@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Plus, Pencil } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Plus, Pencil, X } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Amount, StatusPill } from "@/components/ui/LedgerPrimitives";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
@@ -59,6 +59,15 @@ export default function ExpensesPage() {
     setShowAdd(false);
   };
 
+  useEffect(() => {
+    if (!showAdd || !editingId) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") resetForm();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showAdd, editingId]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const amt = Number(amount);
@@ -81,6 +90,87 @@ export default function ExpensesPage() {
     }
     resetForm();
   };
+
+  const expenseFormCard = (
+    <form
+      onSubmit={handleSubmit}
+      onClick={(e) => e.stopPropagation()}
+      className={`bg-paper-elevated border border-rule-strong rounded-2xl p-5 shadow-slip grid grid-cols-1 sm:grid-cols-5 gap-3 animate-panel-expand ${
+        editingId ? "w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl" : ""
+      }`}
+    >
+      {editingId && (
+        <div className="sm:col-span-5 flex items-center justify-between">
+          <span className="text-xs font-semibold text-ink">Edit Expense</span>
+          <button
+            type="button"
+            onClick={resetForm}
+            className="p-1 rounded-md text-ink-muted hover:text-ink"
+            aria-label="Close expense form"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+      <select
+        value={category}
+        onChange={(e) => setCategory(e.target.value)}
+        className="px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+      >
+        <option value="Daily Expense">Daily Expense</option>
+        <option value="Weekly Expense">Weekly Expense</option>
+        <option value="Monthly Expense">Monthly Expense</option>
+        <option value="Yearly Expense">Yearly Expense</option>
+        <option value="Utilities">Utilities</option>
+        <option value="Transport / Tempo">Transport / Tempo</option>
+        <option value="Rent">Rent</option>
+      </select>
+      <input
+        type="text"
+        required
+        autoFocus={Boolean(editingId)}
+        placeholder="Description (e.g. Bijli bill)"
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        className="sm:col-span-2 px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+      />
+      <input
+        type="number"
+        required
+        min={1}
+        placeholder="Amount ₹"
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+        className="px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+      />
+      <div className="flex gap-2">
+        <select
+          value={method}
+          onChange={(e) => setMethod(e.target.value as "cash" | "upi" | "bank")}
+          className="px-2.5 py-2 text-sm rounded-xl bg-paper border border-rule"
+        >
+          <option value="cash">Cash</option>
+          <option value="upi">Online</option>
+          <option value="bank">Bank</option>
+        </select>
+        <button
+          type="submit"
+          className="flex-1 px-3 py-2 rounded-xl text-xs font-medium bg-ink hover:bg-vermilion text-paper-elevated transition-colors"
+        >
+          {editingId ? "Update" : "Save"}
+        </button>
+        {editingId && (
+          <button
+            type="button"
+            onClick={resetForm}
+            className="px-2.5 py-2 rounded-xl text-xs text-ink-secondary border border-rule"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+    </form>
+  );
 
   return (
     <AppShell>
@@ -134,68 +224,18 @@ export default function ExpensesPage() {
             ))}
           </div>
 
-          {showAdd && (
-            <form
-              onSubmit={handleSubmit}
-              className="bg-paper-elevated border border-rule-strong rounded-2xl p-5 shadow-slip grid grid-cols-1 sm:grid-cols-5 gap-3 animate-panel-expand"
+          {showAdd && !editingId && expenseFormCard}
+
+          {showAdd && editingId && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Edit Expense"
+              onClick={resetForm}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4"
             >
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
-              >
-                <option value="Daily Expense">Daily Expense</option>
-                <option value="Weekly Expense">Weekly Expense</option>
-                <option value="Monthly Expense">Monthly Expense</option>
-                <option value="Yearly Expense">Yearly Expense</option>
-                <option value="Utilities">Utilities</option>
-                <option value="Transport / Tempo">Transport / Tempo</option>
-                <option value="Rent">Rent</option>
-              </select>
-              <input
-                type="text"
-                required
-                placeholder="Description (e.g. Bijli bill)"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="sm:col-span-2 px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
-              />
-              <input
-                type="number"
-                required
-                min={1}
-                placeholder="Amount ₹"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
-              />
-              <div className="flex gap-2">
-                <select
-                  value={method}
-                  onChange={(e) => setMethod(e.target.value as "cash" | "upi" | "bank")}
-                  className="px-2.5 py-2 text-sm rounded-xl bg-paper border border-rule"
-                >
-                  <option value="cash">Cash</option>
-                  <option value="upi">Online</option>
-                  <option value="bank">Bank</option>
-                </select>
-                <button
-                  type="submit"
-                  className="flex-1 px-3 py-2 rounded-xl text-xs font-medium bg-ink hover:bg-vermilion text-paper-elevated transition-colors"
-                >
-                  {editingId ? "Update" : "Save"}
-                </button>
-                {editingId && (
-                  <button
-                    type="button"
-                    onClick={resetForm}
-                    className="px-2.5 py-2 rounded-xl text-xs text-ink-secondary border border-rule"
-                  >
-                    Cancel
-                  </button>
-                )}
-              </div>
-            </form>
+              {expenseFormCard}
+            </div>
           )}
 
           <div className="bg-paper-elevated border border-rule rounded-2xl shadow-slip overflow-hidden">

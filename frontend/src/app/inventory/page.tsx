@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Search, Plus, Tag, ArrowDownUp, Archive, Pencil, X, AlertTriangle } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { StatusPill, Amount } from "@/components/ui/LedgerPrimitives";
@@ -82,6 +82,15 @@ export default function InventoryPage() {
     setShowAdd(true);
   };
 
+  useEffect(() => {
+    if (!showAdd || !editingId) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") resetForm();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showAdd, editingId]);
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
@@ -118,6 +127,169 @@ export default function InventoryPage() {
     }
     resetForm();
   };
+
+  const productFormCard = (
+    <form
+      onSubmit={handleCreate}
+      onClick={(e) => e.stopPropagation()}
+      className={`bg-paper-elevated border border-rule-strong rounded-2xl p-5 shadow-slip grid grid-cols-1 sm:grid-cols-6 gap-3 animate-panel-expand ${
+        editingId ? "w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl" : ""
+      }`}
+    >
+      <div className="sm:col-span-6 flex items-center justify-between">
+        <span className="text-xs font-semibold text-ink">
+          {editingId ? "Edit Inventory Product" : "Add New Inventory Product"}
+        </span>
+        <button
+          type="button"
+          onClick={resetForm}
+          className="p-1 rounded-md text-ink-muted hover:text-ink"
+          aria-label="Close product form"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+      <div className="sm:col-span-2 space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Product Name *
+        </label>
+        <input
+          type="text"
+          required
+          autoFocus={Boolean(editingId)}
+          placeholder="e.g. Maggi Masala 70g"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Category
+        </label>
+        <input
+          type="text"
+          placeholder="e.g. Noodles"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Unit
+        </label>
+        <select
+          value={baseUnit}
+          onChange={(e) => setBaseUnit(e.target.value as BaseUnit)}
+          className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+        >
+          <option value="piece">piece</option>
+          <option value="packet">packet</option>
+          <option value="kg">kg</option>
+          <option value="litre">litre</option>
+          <option value="box">box</option>
+        </select>
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Cost Price (₹)
+        </label>
+        <input
+          type="number"
+          min="0"
+          step="any"
+          placeholder="0"
+          value={costPrice}
+          onChange={(e) => setCostPrice(e.target.value)}
+          className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Selling Price (₹)
+        </label>
+        <input
+          type="number"
+          min="0"
+          step="any"
+          placeholder="0"
+          value={sellingPrice}
+          onChange={(e) => setSellingPrice(e.target.value)}
+          className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          {editingId ? "Current Stock" : "Opening Qty"}
+        </label>
+        <input
+          type="number"
+          min="0"
+          step="any"
+          placeholder="0"
+          value={stock}
+          onChange={(e) => setStock(e.target.value)}
+          className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Low-Stock Alert
+        </label>
+        <input
+          type="number"
+          min="0"
+          step="any"
+          placeholder="5"
+          value={lowThreshold}
+          onChange={(e) => setLowThreshold(e.target.value)}
+          className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Weight / Size
+        </label>
+        <input
+          type="text"
+          placeholder="e.g. 750ml, 70g, 1kg"
+          value={sizeLabel}
+          onChange={(e) => setSizeLabel(e.target.value)}
+          className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="sm:col-span-2 space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Spoken Aliases
+        </label>
+        <input
+          type="text"
+          placeholder="e.g. maggie, meggi (comma separated)"
+          value={aliases}
+          onChange={(e) => setAliases(e.target.value)}
+          className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="flex items-end gap-2">
+        {editingId && (
+          <button
+            type="button"
+            onClick={resetForm}
+            className="px-3 py-2.5 rounded-xl text-xs font-medium text-ink-secondary bg-paper border border-rule hover:border-rule-strong transition-colors"
+          >
+            Cancel
+          </button>
+        )}
+        <button
+          type="submit"
+          className="flex-1 px-4 py-2.5 rounded-xl text-xs font-medium bg-ink text-paper-elevated hover:bg-vermilion transition-colors"
+        >
+          {editingId ? "Save Changes" : "Save Item"}
+        </button>
+      </div>
+    </form>
+  );
 
   return (
     <AppShell>
@@ -197,154 +369,18 @@ export default function InventoryPage() {
             </div>
           )}
 
-          {showAdd && (
-            <form
-              onSubmit={handleCreate}
-              className="bg-paper-elevated border border-rule-strong rounded-2xl p-5 shadow-slip grid grid-cols-1 sm:grid-cols-6 gap-3 animate-panel-expand"
+          {showAdd && !editingId && productFormCard}
+
+          {showAdd && editingId && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Edit Inventory Product"
+              onClick={resetForm}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4"
             >
-              <div className="sm:col-span-6 flex items-center justify-between">
-                <span className="text-xs font-semibold text-ink">
-                  {editingId ? "Edit Inventory Product" : "Add New Inventory Product"}
-                </span>
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="p-1 rounded-md text-ink-muted hover:text-ink"
-                  aria-label="Close product form"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <div className="sm:col-span-2 space-y-1">
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                  Product Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Maggi Masala 70g"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                  Category
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Noodles"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                  Unit
-                </label>
-                <select
-                  value={baseUnit}
-                  onChange={(e) => setBaseUnit(e.target.value as BaseUnit)}
-                  className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
-                >
-                  <option value="piece">piece</option>
-                  <option value="packet">packet</option>
-                  <option value="kg">kg</option>
-                  <option value="litre">litre</option>
-                  <option value="box">box</option>
-                </select>
-              </div>
-              <div className="space-y-1">
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                  Cost Price (₹)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  placeholder="0"
-                  value={costPrice}
-                  onChange={(e) => setCostPrice(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                  Selling Price (₹)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  placeholder="0"
-                  value={sellingPrice}
-                  onChange={(e) => setSellingPrice(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                  {editingId ? "Current Stock" : "Opening Qty"}
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  placeholder="0"
-                  value={stock}
-                  onChange={(e) => setStock(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                  Low-Stock Alert
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  placeholder="5"
-                  value={lowThreshold}
-                  onChange={(e) => setLowThreshold(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                  Weight / Size
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. 750ml, 70g, 1kg"
-                  value={sizeLabel}
-                  onChange={(e) => setSizeLabel(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
-                />
-              </div>
-              <div className="sm:col-span-2 space-y-1">
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
-                  Spoken Aliases
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. maggie, meggi (comma separated)"
-                  value={aliases}
-                  onChange={(e) => setAliases(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
-                />
-              </div>
-              <div className="flex items-end">
-                <button
-                  type="submit"
-                  className="w-full px-4 py-2.5 rounded-xl text-xs font-medium bg-ink text-paper-elevated hover:bg-vermilion transition-colors"
-                >
-                  {editingId ? "Save Changes" : "Save Item"}
-                </button>
-              </div>
-            </form>
+              {productFormCard}
+            </div>
           )}
 
           {tab === "stock" ? (
@@ -384,7 +420,170 @@ export default function InventoryPage() {
                     )}
                     {filteredProducts.map((p) => {
                       const low = p.stock <= p.lowStockThreshold;
-                      return (
+                      const productFormCard = (
+    <form
+      onSubmit={handleCreate}
+      onClick={(e) => e.stopPropagation()}
+      className={`bg-paper-elevated border border-rule-strong rounded-2xl p-5 shadow-slip grid grid-cols-1 sm:grid-cols-6 gap-3 animate-panel-expand ${
+        editingId ? "w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl" : ""
+      }`}
+    >
+      <div className="sm:col-span-6 flex items-center justify-between">
+        <span className="text-xs font-semibold text-ink">
+          {editingId ? "Edit Inventory Product" : "Add New Inventory Product"}
+        </span>
+        <button
+          type="button"
+          onClick={resetForm}
+          className="p-1 rounded-md text-ink-muted hover:text-ink"
+          aria-label="Close product form"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+      <div className="sm:col-span-2 space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Product Name *
+        </label>
+        <input
+          type="text"
+          required
+          autoFocus={Boolean(editingId)}
+          placeholder="e.g. Maggi Masala 70g"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Category
+        </label>
+        <input
+          type="text"
+          placeholder="e.g. Noodles"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Unit
+        </label>
+        <select
+          value={baseUnit}
+          onChange={(e) => setBaseUnit(e.target.value as BaseUnit)}
+          className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+        >
+          <option value="piece">piece</option>
+          <option value="packet">packet</option>
+          <option value="kg">kg</option>
+          <option value="litre">litre</option>
+          <option value="box">box</option>
+        </select>
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Cost Price (₹)
+        </label>
+        <input
+          type="number"
+          min="0"
+          step="any"
+          placeholder="0"
+          value={costPrice}
+          onChange={(e) => setCostPrice(e.target.value)}
+          className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Selling Price (₹)
+        </label>
+        <input
+          type="number"
+          min="0"
+          step="any"
+          placeholder="0"
+          value={sellingPrice}
+          onChange={(e) => setSellingPrice(e.target.value)}
+          className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          {editingId ? "Current Stock" : "Opening Qty"}
+        </label>
+        <input
+          type="number"
+          min="0"
+          step="any"
+          placeholder="0"
+          value={stock}
+          onChange={(e) => setStock(e.target.value)}
+          className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Low-Stock Alert
+        </label>
+        <input
+          type="number"
+          min="0"
+          step="any"
+          placeholder="5"
+          value={lowThreshold}
+          onChange={(e) => setLowThreshold(e.target.value)}
+          className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Weight / Size
+        </label>
+        <input
+          type="text"
+          placeholder="e.g. 750ml, 70g, 1kg"
+          value={sizeLabel}
+          onChange={(e) => setSizeLabel(e.target.value)}
+          className="w-full px-3 py-2 text-sm font-mono rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="sm:col-span-2 space-y-1">
+        <label className="block text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+          Spoken Aliases
+        </label>
+        <input
+          type="text"
+          placeholder="e.g. maggie, meggi (comma separated)"
+          value={aliases}
+          onChange={(e) => setAliases(e.target.value)}
+          className="w-full px-3 py-2 text-sm rounded-xl bg-paper border border-rule"
+        />
+      </div>
+      <div className="flex items-end gap-2">
+        {editingId && (
+          <button
+            type="button"
+            onClick={resetForm}
+            className="px-3 py-2.5 rounded-xl text-xs font-medium text-ink-secondary bg-paper border border-rule hover:border-rule-strong transition-colors"
+          >
+            Cancel
+          </button>
+        )}
+        <button
+          type="submit"
+          className="flex-1 px-4 py-2.5 rounded-xl text-xs font-medium bg-ink text-paper-elevated hover:bg-vermilion transition-colors"
+        >
+          {editingId ? "Save Changes" : "Save Item"}
+        </button>
+      </div>
+    </form>
+  );
+
+  return (
                         <tr key={p.id} className="hover:bg-paper/60 transition-colors">
                           <td className="py-3.5 px-4">
                             <p className="font-medium text-ink">{p.name}</p>
