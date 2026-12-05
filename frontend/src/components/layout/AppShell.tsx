@@ -183,7 +183,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const modalOrInputBusy = (target: EventTarget | null) => {
-      if (historyOpen || registerOpen || accountMenuOpen || confirmDeleteOpen || newProductDraft || pendingConfirmation) {
+      if (
+        historyOpen ||
+        registerOpen ||
+        accountMenuOpen ||
+        confirmDeleteOpen ||
+        scannerOpen ||
+        shiftModalOpen ||
+        printableSale ||
+        newProductDraft ||
+        pendingConfirmation
+      ) {
         return true;
       }
       const el = target as HTMLElement | null;
