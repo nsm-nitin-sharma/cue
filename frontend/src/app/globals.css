@@ -538,36 +538,69 @@ html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover {
   animation: bloopGillFlutter 0.75s ease-in-out infinite;
 }
 
-@keyframes cueKineticSweep {
+/* Precision Optical Caliper & Photon Thread Barcode Scanner */
+@keyframes cuePhotonGlide {
   0% {
-    transform: translateY(-60%) scaleX(0.85);
-    opacity: 0.25;
+    left: 2%;
+    opacity: 0.35;
   }
-  50% {
-    transform: translateY(15%) scaleX(1);
-    opacity: 0.95;
+  15%, 85% {
+    opacity: 1;
   }
   100% {
-    transform: translateY(90%) scaleX(0.85);
-    opacity: 0.25;
+    left: calc(98% - 3.5rem);
+    opacity: 0.35;
   }
 }
 
-@keyframes cueReticleBreathe {
+@keyframes cueBarHarmonic {
   0%, 100% {
-    transform: scale(1);
+    transform: scaleY(0.38);
+    opacity: 0.22;
   }
   50% {
-    transform: scale(0.95);
+    transform: scaleY(1);
+    opacity: 0.88;
   }
 }
 
-.animate-cue-sweep {
-  animation: cueKineticSweep 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+@keyframes cueCalibratePulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.82;
+  }
+  50% {
+    transform: scale(0.982);
+    opacity: 1;
+  }
+}
+
+@keyframes cueIrisLock {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.16);
+    opacity: 0;
+  }
+}
+
+.animate-cue-photon {
+  animation: cuePhotonGlide 1.45s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+}
+
+.animate-cue-bar-harmonic {
+  transform-origin: center;
+  animation: cueBarHarmonic 1.15s ease-in-out infinite;
 }
 
 .animate-cue-reticle {
-  animation: cueReticleBreathe 1.8s ease-in-out infinite;
+  animation: cueCalibratePulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-cue-iris-lock {
+  animation: cueIrisLock 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @media print {

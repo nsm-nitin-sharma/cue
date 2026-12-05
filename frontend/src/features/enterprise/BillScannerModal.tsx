@@ -1069,60 +1069,92 @@ export function BillScannerModal({
                   {/* Subtle dark vignette around target zone */}
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/45" />
 
-                  {/* Tap-to-Focus Reticle Indicator */}
+                  {/* Tap-to-Focus Precision Aperture Indicator */}
                   {focusRing && (
                     <div
                       style={{ left: `${focusRing.xPct}%`, top: `${focusRing.yPct}%` }}
-                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-xl border-2 border-ochre animate-ping"
-                    />
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
+                    >
+                      <span className="w-10 h-10 rounded-full border border-white/90 animate-cue-iris-lock" />
+                      <span className="absolute w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)]" />
+                    </div>
                   )}
 
-                  {/* Kinetic 4-Corner Reticle (Breathes while scanning, snaps tight emerald when locked) */}
+                  {/* Precision Optical Caliper Reticle (Stops immediately on barcode lock) */}
                   <div
-                    className={`pointer-events-none absolute inset-6 sm:inset-x-14 sm:inset-y-7 transition-all duration-200 ${
-                      scanLockedLabel ? "scale-90" : "animate-cue-reticle"
+                    className={`pointer-events-none absolute inset-6 sm:inset-x-14 sm:inset-y-7 transition-all duration-300 ease-out ${
+                      scanLockedLabel ? "scale-[0.94]" : "animate-cue-reticle"
                     }`}
                   >
                     <span
-                      className={`absolute top-0 left-0 w-6 h-6 border-t-[3px] border-l-[3px] rounded-tl-lg transition-colors duration-150 ${
-                        scanLockedLabel ? "border-emerald-400" : "border-white/90"
+                      className={`absolute top-0 left-0 w-4 h-4 border-t-[1.5px] border-l-[1.5px] rounded-tl-md transition-colors duration-200 ${
+                        scanLockedLabel ? "border-emerald-400" : "border-white/85"
                       }`}
                     />
                     <span
-                      className={`absolute top-0 right-0 w-6 h-6 border-t-[3px] border-r-[3px] rounded-tr-lg transition-colors duration-150 ${
-                        scanLockedLabel ? "border-emerald-400" : "border-white/90"
+                      className={`absolute top-0 right-0 w-4 h-4 border-t-[1.5px] border-r-[1.5px] rounded-tr-md transition-colors duration-200 ${
+                        scanLockedLabel ? "border-emerald-400" : "border-white/85"
                       }`}
                     />
                     <span
-                      className={`absolute bottom-0 left-0 w-6 h-6 border-b-[3px] border-l-[3px] rounded-bl-lg transition-colors duration-150 ${
-                        scanLockedLabel ? "border-emerald-400" : "border-white/90"
+                      className={`absolute bottom-0 left-0 w-4 h-4 border-b-[1.5px] border-l-[1.5px] rounded-bl-md transition-colors duration-200 ${
+                        scanLockedLabel ? "border-emerald-400" : "border-white/85"
                       }`}
                     />
                     <span
-                      className={`absolute bottom-0 right-0 w-6 h-6 border-b-[3px] border-r-[3px] rounded-br-lg transition-colors duration-150 ${
-                        scanLockedLabel ? "border-emerald-400" : "border-white/90"
+                      className={`absolute bottom-0 right-0 w-4 h-4 border-b-[1.5px] border-r-[1.5px] rounded-br-md transition-colors duration-200 ${
+                        scanLockedLabel ? "border-emerald-400" : "border-white/85"
                       }`}
                     />
 
-                    {/* Thin Center Macro Guide Line for 1D tiny barcodes */}
-                    {!scanLockedLabel && (
-                      <div className="absolute inset-x-3 top-1/2 -translate-y-1/2 h-[1px] bg-vermilion/65 shadow-[0_0_6px_rgba(232,93,58,0.65)]" />
-                    )}
+                    {/* Side Caliper Alignment Notches */}
+                    <span
+                      className={`absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-[1px] transition-colors duration-200 ${
+                        scanLockedLabel ? "bg-emerald-400" : "bg-white/60"
+                      }`}
+                    />
+                    <span
+                      className={`absolute right-0 top-1/2 -translate-y-1/2 w-1.5 h-[1px] transition-colors duration-200 ${
+                        scanLockedLabel ? "bg-emerald-400" : "bg-white/60"
+                      }`}
+                    />
 
-                    {/* Curved Prism Wave Sweep — STOPS immediately when scanLockedLabel is active */}
+                    {/* Optical Thread + Gliding Photon Bead & Harmonic Bar Ticks — STOPS on lock */}
                     {!scanLockedLabel && (
-                      <div className="absolute inset-0 overflow-hidden rounded-lg">
-                        <div className="w-full h-12 bg-gradient-to-b from-transparent via-vermilion/45 to-emerald-400/25 blur-[2px] animate-cue-sweep rounded-full" />
+                      <div className="absolute inset-x-3 top-1/2 -translate-y-1/2 flex items-center justify-center">
+                        {/* Crystal-thin 1px alignment thread (never obscures thin barcode lines) */}
+                        <div className="w-full h-[1px] bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+
+                        {/* Travelling luminous photon aperture (symmetrical comet for bidirectional glide) */}
+                        <div className="absolute top-1/2 -translate-y-1/2 w-14 h-[2px] animate-cue-photon">
+                          <div className="w-full h-full rounded-full bg-gradient-to-r from-transparent via-vermilion to-transparent shadow-[0_0_10px_rgba(232,93,58,0.8)]" />
+                          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_8px_#fff]" />
+                        </div>
+
+                        {/* Subtle harmonic micro-bars sampling in center */}
+                        <div className="absolute flex items-center gap-[5px]">
+                          {[0, 1, 2, 3, 4, 5, 6].map((idx) => (
+                            <span
+                              key={idx}
+                              style={{ animationDelay: `${idx * 110}ms` }}
+                              className={`w-[1px] rounded-full bg-white/80 animate-cue-bar-harmonic ${
+                                idx % 2 === 0 ? "h-2.5" : "h-3.5"
+                              }`}
+                            />
+                          ))}
+                        </div>
                       </div>
                     )}
 
-                    {/* Lock-On Shockwave & Floating Item Pill */}
+                    {/* Clean Radial Iris Lock & Frosted Glass Confirmation Pill */}
                     {scanLockedLabel && (
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="absolute w-24 h-24 rounded-full border-2 border-emerald-400/80 animate-ping" />
-                        <div className="relative px-3.5 py-1.5 rounded-full bg-emerald-500 text-white text-xs font-semibold shadow-lg inline-flex items-center gap-1.5">
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
-                          <span>LOCKED · {scanLockedLabel}</span>
+                        <div className="absolute inset-x-6 inset-y-4 rounded-xl border border-emerald-400/80 animate-cue-iris-lock" />
+                        <div className="relative px-3.5 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-emerald-400/45 text-white text-xs font-medium shadow-xl inline-flex items-center gap-2">
+                          <span className="w-4 h-4 rounded-full bg-emerald-500 text-white inline-flex items-center justify-center">
+                            <Check className="w-2.5 h-2.5 stroke-[3]" />
+                          </span>
+                          <span className="tracking-tight">{scanLockedLabel}</span>
                         </div>
                       </div>
                     )}
