@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -35,10 +36,20 @@ import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import { formatINR } from "@/lib/format";
 import { StatusPill, ConfirmDrawer } from "@/components/ui/LedgerPrimitives";
 import { CueLogo } from "@/components/ui/CueLogo";
-import { ThermalBillModal } from "@/components/ui/ThermalBillModal";
-import { BillScannerModal } from "@/features/enterprise/BillScannerModal";
-import { ShiftDrawerModal } from "@/features/enterprise/ShiftDrawerModal";
 import { NewEntityPopup } from "@/features/voice/NewEntityPopup";
+
+const ThermalBillModal = dynamic(
+  () => import("@/components/ui/ThermalBillModal").then((m) => m.ThermalBillModal),
+  { ssr: false }
+);
+const BillScannerModal = dynamic(
+  () => import("@/features/enterprise/BillScannerModal").then((m) => m.BillScannerModal),
+  { ssr: false }
+);
+const ShiftDrawerModal = dynamic(
+  () => import("@/features/enterprise/ShiftDrawerModal").then((m) => m.ShiftDrawerModal),
+  { ssr: false }
+);
 import { CueMascot, MASCOT_CATALOG } from "@/features/voice/CueMascot";
 import type { LanguageMode, UIThemeMode } from "@/types/cue";
 
@@ -168,7 +179,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const targetIdx = dir === "next" ? currentTabIdx + 1 : currentTabIdx - 1;
       if (targetIdx < 0 || targetIdx >= NAV_TABS.length) return;
       pendingTabDirection = dir;
-      swipeCooldownUntilRef.current = Date.now() + 620;
+      swipeCooldownUntilRef.current = Date.now() + 360;
       setSwipeCue({ dir, label: NAV_TABS[targetIdx].label });
       router.push(NAV_TABS[targetIdx].href);
     },
@@ -176,10 +187,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    if (currentTabIdx === -1) return;
-    if (currentTabIdx > 0) router.prefetch(NAV_TABS[currentTabIdx - 1].href);
-    if (currentTabIdx < NAV_TABS.length - 1) router.prefetch(NAV_TABS[currentTabIdx + 1].href);
-  }, [currentTabIdx, router]);
+    for (const tab of NAV_TABS) {
+      if (tab.href !== pathname) {
+        router.prefetch(tab.href);
+      }
+    }
+  }, [pathname, router]);
 
   useEffect(() => {
     const modalOrInputBusy = (target: EventTarget | null) => {
