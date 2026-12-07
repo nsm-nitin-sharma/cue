@@ -632,20 +632,30 @@ export function AppShell({
             <GlobalSearchBar />
           </div>
 
-          {/* Right Cluster: Yesterday/Today Date Pill + Sync + Scan + Cash Drawer */}
+          {/* Right Cluster: Archive/Yesterday/Today Date Pill + Sync + Scan + Cash Drawer */}
           <div className="flex items-center gap-2 shrink-0">
             <div className="hidden md:flex items-center p-0.5 rounded-xl bg-paper-subtle border border-rule">
+              {activeDate !== todayYmd && activeDate !== yesterdayConv?.date && (
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen(true)}
+                  className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-paper-elevated text-ink shadow-xs whitespace-nowrap"
+                  title="Selected archive session"
+                >
+                  {activeConversation.label}
+                </button>
+              )}
               {yesterdayConv && (
                 <button
                   type="button"
                   onClick={() => setActiveDate(yesterdayConv.date)}
-                  className={`hidden lg:inline-flex px-2 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+                  className={`hidden lg:inline-flex px-2 py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
                     activeDate === yesterdayConv.date
                       ? "bg-paper-elevated text-ink shadow-xs font-semibold"
                       : "text-ink-muted hover:text-ink"
                   }`}
                 >
-                  Yesterday
+                  {yesterdayConv.label}
                 </button>
               )}
               <button

@@ -44,6 +44,7 @@ export function ConsoleDashboard() {
     todayStats,
     products,
     sales,
+    customerPayments,
     customers,
     suppliers,
     activeConversation,
@@ -102,21 +103,43 @@ export function ConsoleDashboard() {
   }, [reorderTarget]);
 
   const todayDate = getTodayIST();
+  const isViewingToday = activeDate === todayDate;
   const entries = activeConversation.entries;
 
   const activeDaySales = useMemo(
-    () => sales.filter((s) => s.transactionDate === activeDate && s.status !== "voided"),
+    () => sales.filter((s) => s.transactionDate === activeDate && s.status === "active"),
     [activeDate, sales]
   );
+  const activeDayPriorCollected = useMemo(
+    () =>
+      customerPayments
+        .filter((p) => p.status === "active" && p.transactionDate === activeDate)
+        .reduce((a, p) => a + (p.priorCollected || 0), 0),
+    [activeDate, customerPayments]
+  );
+  const activeSalesTotal = useMemo(
+    () => activeDaySales.reduce((a, s) => a + s.totalAmount, 0) + activeDayPriorCollected,
+    [activeDayPriorCollected, activeDaySales]
+  );
+  const activeCollectedTotal = useMemo(
+    () => activeDaySales.reduce((a, s) => a + s.paidAmount, 0) + activeDayPriorCollected,
+    [activeDayPriorCollected, activeDaySales]
+  );
+  const activeCreditIssued = useMemo(
+    () => Math.max(0, activeDaySales.reduce((a, s) => a + (s.totalAmount - s.paidAmount), 0)),
+    [activeDaySales]
+  );
+
   const lastSale = activeDaySales[0];
   const lastSaleItemName = lastSale?.items?.[0]?.productName ?? "Walk-in sale";
 
-  const formattedSales = formatINR(todayStats.salesTotal);
+  const formattedSales = formatINR(activeSalesTotal);
   const [salesWhole, salesDec] = formattedSales.split(".");
   const collectedPct =
-    todayStats.salesTotal > 0
-      ? Math.min(100, Math.round((todayStats.cashTotal / todayStats.salesTotal) * 100))
+    activeSalesTotal > 0
+      ? Math.min(100, Math.round((activeCollectedTotal / activeSalesTotal) * 100))
       : 100;
+  const cardCreditAmount = isViewingToday ? todayStats.outstandingTotal : activeCreditIssued;
 
   const pendingCustomers = useMemo(
     () =>
@@ -213,7 +236,7 @@ export function ConsoleDashboard() {
             COLLECTED
           </p>
           <p className="text-2xl sm:text-[28px] font-bold tracking-tight text-[#1F8248] tabular-nums leading-none mt-1">
-            {formatINR(todayStats.cashTotal)}
+            {formatINR(activeCollectedTotal)}
           </p>
           <div className="mt-2 space-y-1.5">
             <div className="h-1.5 w-full rounded-full bg-[#EAE5D9] overflow-hidden">
@@ -231,18 +254,23 @@ export function ConsoleDashboard() {
         {/* Card 3: Credit Due */}
         <div className="rounded-2xl bg-[#FCFAF6] border border-[#E6E1D6] p-4 shadow-[0_1px_2px_rgba(24,22,20,0.03)] flex flex-col justify-between min-h-[104px]">
           <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#7D766D]">
-            CREDIT DUE
+            {isViewingToday ? "CREDIT DUE" : `CREDIT · ${activeConversation.label.toUpperCase()}`}
           </p>
           <p
             className={`text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums leading-none mt-1 ${
-              todayStats.outstandingTotal > 0 ? "text-[#B47814]" : "text-[#181614]"
+              cardCreditAmount > 0 ? "text-[#B47814]" : "text-[#181614]"
             }`}
           >
-            {formatINR(todayStats.outstandingTotal)}
+            {formatINR(cardCreditAmount)}
           </p>
           <p className="text-[11px] text-[#7D766D] mt-2 truncate">
-            Total due {formatINR(todayStats.outstandingTotal)} ·{" "}
-            {pendingCustomers.length === 0 ? "all settled" : `${pendingCustomers.length} pending`}
+            {isViewingToday
+              ? `Total due ${formatINR(todayStats.outstandingTotal)} · ${
+                  pendingCustomers.length === 0 ? "all settled" : `${pendingCustomers.length} pending`
+                }`
+              : `Total due ${formatINR(todayStats.outstandingTotal)} · ${
+                  activeCreditIssued === 0 ? "all cash/online" : "day credit"
+                }`}
           </p>
         </div>
 
