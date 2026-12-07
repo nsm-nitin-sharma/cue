@@ -318,11 +318,12 @@ export function ConsoleDashboard() {
             </div>
           </div>
 
-          {/* Scrollable Console Thread */}
-          <div
-            ref={scrollContainerRef}
-            className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4 bg-[#FAF8F3]/40"
-          >
+          {/* Scrollable Console Thread + Floating Translucent Orb Dock */}
+          <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+            <div
+              ref={scrollContainerRef}
+              className="flex-1 min-h-0 overflow-y-auto px-5 pt-4 pb-44 space-y-4 bg-[#FAF8F3]/40"
+            >
             {activeDate !== todayDate && todayDate && (
               <div className="px-4 py-2.5 rounded-xl bg-white border border-[#E6E1D6] flex items-center justify-between">
                 <p className="text-xs text-[#5C564E]">
@@ -455,14 +456,19 @@ export function ConsoleDashboard() {
               );
             })}
             <div ref={bottomRef} />
-          </div>
+            </div>
 
-          {/* Embedded Voice Control Dock inside Console */}
-          <LivingAcousticOrb
-            variant="console"
-            externalTypePrompt={externalTypePrompt}
-            onClearExternalTypePrompt={() => setExternalTypePrompt(null)}
-          />
+            {/* Translucent Blurred Floating Voice Dock inside Console */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
+              <div className="pointer-events-auto">
+                <LivingAcousticOrb
+                  variant="console"
+                  externalTypePrompt={externalTypePrompt}
+                  onClearExternalTypePrompt={() => setExternalTypePrompt(null)}
+                />
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* Right Sidebar Operational Rail */}

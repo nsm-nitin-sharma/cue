@@ -82,8 +82,19 @@ function isTargetHorizontallyScrollable(target: EventTarget | null, deltaX: numb
   return false;
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+export function AppShell({
+  children,
+  activeTabPath,
+  onNavigateTab,
+  slideDirection,
+}: {
+  children: React.ReactNode;
+  activeTabPath?: string;
+  onNavigateTab?: (href: string, dir?: "next" | "prev" | "none") => void;
+  slideDirection?: "next" | "prev" | "none";
+}) {
+  const routerPathname = usePathname();
+  const pathname = activeTabPath ?? routerPathname;
   const router = useRouter();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -93,11 +104,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [swipeCue, setSwipeCue] = useState<{ dir: "next" | "prev"; label: string } | null>(null);
-  const [slideAnim] = useState<"next" | "prev" | "none">(() => {
+  const swipeCueTimerRef = useRef<number | null>(null);
+  const [fallbackSlideAnim] = useState<"next" | "prev" | "none">(() => {
     const dir = pendingTabDirection;
     pendingTabDirection = "none";
     return dir;
   });
+  const slideAnim = slideDirection ?? fallbackSlideAnim;
 
   const {
     store,
@@ -147,10 +160,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const target = pendingRoutePath;
       setPendingRoutePath(null);
       if (pathname !== target) {
-        router.push(target);
+        if (onNavigateTab) {
+          onNavigateTab(target, "none");
+        } else {
+          router.push(target);
+        }
       }
     }
-  }, [pathname, pendingRoutePath, router, setPendingRoutePath]);
+  }, [onNavigateTab, pathname, pendingRoutePath, router, setPendingRoutePath]);
 
   useEffect(() => {
     if (!authReady) return;
@@ -187,20 +204,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const targetIdx = dir === "next" ? currentTabIdx + 1 : currentTabIdx - 1;
       if (targetIdx < 0 || targetIdx >= NAV_TABS.length) return;
       pendingTabDirection = dir;
-      swipeCooldownUntilRef.current = Date.now() + 450;
+      swipeCooldownUntilRef.current = Date.now() + 260;
       setSwipeCue({ dir, label: NAV_TABS[targetIdx].label });
-      router.push(NAV_TABS[targetIdx].href);
+      if (swipeCueTimerRef.current) window.clearTimeout(swipeCueTimerRef.current);
+      swipeCueTimerRef.current = window.setTimeout(() => setSwipeCue(null), 700);
+      if (onNavigateTab) {
+        onNavigateTab(NAV_TABS[targetIdx].href, dir);
+      } else {
+        router.push(NAV_TABS[targetIdx].href);
+      }
     },
-    [currentTabIdx, router]
+    [currentTabIdx, onNavigateTab, router]
   );
 
   useEffect(() => {
-    for (const tab of NAV_TABS) {
-      if (tab.href !== pathname) {
-        router.prefetch(tab.href);
-      }
-    }
-  }, [pathname, router]);
+    return () => {
+      if (swipeCueTimerRef.current) window.clearTimeout(swipeCueTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const modalOrInputBusy = (target: EventTarget | null) => {
@@ -1165,11 +1186,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <p className="font-mono font-medium text-sage">{formatINR(todayStats.cashTotal)}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-ink-muted">Udhaar</p>
+                    <p className="text-[10px] text-ink-muted">{isConsole ? "Credit" : "Udhaar"}</p>
                     <p className="font-mono font-medium text-ochre">{formatINR(todayStats.udhaarTotal)}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-ink-muted">Khata Due</p>
+                    <p className="text-[10px] text-ink-muted">{isConsole ? "Credit Due" : "Khata Due"}</p>
                     <p className="font-mono font-medium text-ink">{formatINR(todayStats.outstandingTotal)}</p>
                   </div>
                 </div>
@@ -1261,7 +1282,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </p>
 
                 <div className="flex items-center justify-between p-3 rounded-lg bg-paper border border-rule">
-                  <span className="text-xs font-medium text-ink">Language</span>
+                  <span className="text-xs font-medium text-ink">
+                    {isConsole ? "Voice AI Language" : "Language"}
+                  </span>
                   <div className="flex items-center gap-1">
                     {(
                       [

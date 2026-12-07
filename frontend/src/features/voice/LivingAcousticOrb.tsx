@@ -607,7 +607,7 @@ export function LivingAcousticOrb({
     <div
       className={
         isConsole
-          ? "relative z-20 shrink-0 pt-2.5 pb-3 px-4 flex flex-col items-center bg-[#FCFAF6] border-t border-[#EDE8DC]"
+          ? "relative z-20 pt-8 pb-3.5 px-4 flex flex-col items-center bg-gradient-to-t from-[#FCFAF6] via-[#FCFAF6]/82 to-transparent backdrop-blur-[3px]"
           : "relative z-20 pb-5 pt-6 px-4 flex flex-col items-center bg-gradient-to-t from-paper via-paper/95 to-transparent backdrop-blur-[2px]"
       }
     >
@@ -715,7 +715,7 @@ export function LivingAcousticOrb({
             }
               className={`group relative ${
                 isConsole
-                  ? "w-[72px] h-[72px]"
+                  ? "w-[92px] h-[92px]"
                   : USE_LARGE_JIGGLY_ORB
                     ? "w-[96px] h-[96px]"
                     : "w-[76px] h-[76px]"

@@ -126,14 +126,17 @@ export function GlobalSearchBar() {
     setOpen(false);
     setQuery("");
     if (hit.kind === "product") {
-      router.push(`/inventory?q=${encodeURIComponent(hit.product.name)}`);
+      window.dispatchEvent(new CustomEvent("cue:inventory-search", { detail: hit.product.name }));
+      window.dispatchEvent(
+        new CustomEvent("cue:navigate", { detail: `/inventory?q=${encodeURIComponent(hit.product.name)}` })
+      );
       return;
     }
     if (hit.kind === "sale") {
       setPrintableSale(hit.sale);
       return;
     }
-    router.push("/customers");
+    window.dispatchEvent(new CustomEvent("cue:navigate", { detail: "/customers" }));
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
