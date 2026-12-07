@@ -50,6 +50,30 @@
     color-scheme: light;
   }
 
+  html[data-ui-theme="console"] {
+    --c-paper: 244 241 234;
+    --c-paper-elevated: 252 250 246;
+    --c-paper-subtle: 241 237 228;
+    --c-paper-wash: 230 225 214;
+    --c-ink: 24 22 20;
+    --c-ink-secondary: 92 86 78;
+    --c-ink-muted: 125 118 109;
+    --c-ink-faint: 168 161 151;
+    --c-rule: 230 225 214;
+    --c-rule-strong: 214 208 195;
+    --c-vermilion: 200 71 35;
+    --c-vermilion-hover: 168 55 24;
+    --c-vermilion-soft: 253 241 236;
+    --c-vermilion-ring: rgba(200, 71, 35, 0.2);
+    --c-sage: 31 130 72;
+    --c-sage-soft: 238 247 242;
+    --c-ochre: 180 120 20;
+    --c-ochre-soft: 254 251 242;
+    --c-crimson: 200 55 45;
+    --c-crimson-soft: 253 242 242;
+    color-scheme: light;
+  }
+
   html {
     background-color: rgb(var(--c-paper));
     color: rgb(var(--c-ink));
@@ -89,8 +113,20 @@ html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb {
   background: #D6CEC0;
 }
 
-html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover {
+html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover,
+html[data-ui-theme="console"] ::-webkit-scrollbar-thumb:hover {
   background: #B8AE9C;
+}
+
+html[data-ui-theme="console"] .receipt-slip {
+  background: #FFFFFF;
+  border-color: #E6E1D6;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(24, 22, 20, 0.04);
+}
+
+html[data-ui-theme="console"] .receipt-slip::before {
+  display: none;
 }
 
 .tabular-nums {

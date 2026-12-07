@@ -81,7 +81,15 @@ function playWakeChime() {
   }
 }
 
-export function LivingAcousticOrb() {
+export function LivingAcousticOrb({
+  variant = "dock",
+  externalTypePrompt,
+  onClearExternalTypePrompt,
+}: {
+  variant?: "dock" | "console";
+  externalTypePrompt?: string | null;
+  onClearExternalTypePrompt?: () => void;
+} = {}) {
   const {
     language,
     mascot,
@@ -356,6 +364,17 @@ export function LivingAcousticOrb() {
   const isProcessing = voicePhase === "transcribing" || voicePhase === "validating";
 
   useEffect(() => {
+    if (externalTypePrompt !== undefined && externalTypePrompt !== null) {
+      setShowTypeBar(true);
+      if (externalTypePrompt) {
+        setTextInput(externalTypePrompt);
+      }
+      onClearExternalTypePrompt?.();
+      window.setTimeout(() => inputRef.current?.focus(), 40);
+    }
+  }, [externalTypePrompt, onClearExternalTypePrompt]);
+
+  useEffect(() => {
     stopRecordingRef.current = stopRecording;
     cancelRecordingRef.current = cancelRecording;
   }, [cancelRecording, stopRecording]);
@@ -581,10 +600,17 @@ export function LivingAcousticOrb() {
             ? "crimson"
             : "neutral";
 
+  const isConsole = variant === "console";
   const ring1Scale = isRecording ? 1.12 + audioEnergy * 0.28 : 1;
 
   return (
-    <div className="relative z-20 pb-5 pt-6 px-4 flex flex-col items-center bg-gradient-to-t from-paper via-paper/95 to-transparent backdrop-blur-[2px]">
+    <div
+      className={
+        isConsole
+          ? "relative z-20 shrink-0 pt-2.5 pb-3 px-4 flex flex-col items-center bg-[#FCFAF6] border-t border-[#EDE8DC]"
+          : "relative z-20 pb-5 pt-6 px-4 flex flex-col items-center bg-gradient-to-t from-paper via-paper/95 to-transparent backdrop-blur-[2px]"
+      }
+    >
       {/* Live Speech Caption + Dynamic Equalizer */}
       {isRecording && (
         <div className="mb-6 max-w-xl text-center bg-paper-elevated/95 border border-rule-strong rounded-2xl px-5 py-3 shadow-dock animate-slip-in">
@@ -687,15 +713,19 @@ export function LivingAcousticOrb() {
                   ? "Stop and send voice command"
                   : "Start voice command"
             }
-            className={`group relative ${
-              USE_LARGE_JIGGLY_ORB ? "w-[96px] h-[96px]" : "w-[76px] h-[76px]"
-            } rounded-full flex flex-col items-center justify-center overflow-hidden shadow-orb border bg-[#0F172A] text-white orb-spring-transition ${
-              isProcessing
-                ? "border-[#334155] cursor-not-allowed scale-95"
-                : isRecording
-                  ? "border-[#334155] scale-105"
-                  : "border-[#1E293B] hover:border-[#475569] hover:scale-105 active:scale-95"
-            }`}
+              className={`group relative ${
+                isConsole
+                  ? "w-[72px] h-[72px]"
+                  : USE_LARGE_JIGGLY_ORB
+                    ? "w-[96px] h-[96px]"
+                    : "w-[76px] h-[76px]"
+              } rounded-full flex flex-col items-center justify-center overflow-hidden shadow-orb border bg-[#141210] text-white orb-spring-transition ${
+                isProcessing
+                  ? "border-[#334155] cursor-not-allowed scale-95"
+                  : isRecording
+                    ? "border-[#334155] scale-105"
+                    : "border-[#26221E] hover:border-[#475569] hover:scale-105 active:scale-95"
+              }`}
           >
             {/* Subtle top mic glyph when Cue is idling & peeking from below */}
             <Mic
@@ -770,19 +800,48 @@ export function LivingAcousticOrb() {
       </div>
 
       {/* Enterprise Status & Interactive Keycap Command Strip */}
-      <div className="mt-3 flex flex-col items-center gap-2">
+      <div className="mt-2.5 flex flex-col items-center gap-2">
         <div className="flex items-center gap-2">
-          <StatusPill tone={phaseTone} dot={voicePhase === "listening" || isProcessing || handsFreeEnabled}>
-            {isRecording
-              ? "Listening — speak now"
-              : isProcessing
-                ? "Processing..."
-                : handsFreeEnabled
-                  ? 'Listening for "Suno Cue"…'
-                  : isOffline
-                    ? "Offline Queue Ready"
-                    : statusMessage}
-          </StatusPill>
+          {isConsole ? (
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-[11px] font-medium ${
+                isRecording
+                  ? "bg-vermilion-soft border-vermilion/30 text-vermilion"
+                  : isProcessing
+                    ? "bg-ochre-soft border-ochre/30 text-ochre"
+                    : handsFreeEnabled
+                      ? "bg-sage-soft border-sage/30 text-sage"
+                      : "bg-[#F1EDE4] border-[#E2DDD0] text-[#5C564E]"
+              }`}
+            >
+              {(isRecording || isProcessing || handsFreeEnabled) && (
+                <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
+              )}
+              {isRecording
+                ? "Listening — speak now"
+                : isProcessing
+                  ? "Processing..."
+                  : handsFreeEnabled
+                    ? 'Hands-Free · Say "Hey Cue"'
+                    : isOffline
+                      ? "Offline"
+                      : statusMessage === "Ready — hold or tap to speak"
+                        ? "Live"
+                        : statusMessage}
+            </span>
+          ) : (
+            <StatusPill tone={phaseTone} dot={voicePhase === "listening" || isProcessing || handsFreeEnabled}>
+              {isRecording
+                ? "Listening — speak now"
+                : isProcessing
+                  ? "Processing..."
+                  : handsFreeEnabled
+                    ? 'Listening for "Hey Cue"…'
+                    : isOffline
+                      ? "Offline Queue Ready"
+                      : statusMessage}
+            </StatusPill>
+          )}
           {micError && <span className="text-[11px] text-crimson">{micError}</span>}
         </div>
 
@@ -836,11 +895,13 @@ export function LivingAcousticOrb() {
                   className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold transition-colors ${
                     handsFreeEnabled
                       ? "bg-sage-soft border-sage/35 text-sage"
-                      : "bg-paper border-rule-strong text-ink"
+                      : isConsole
+                        ? "bg-[#FEFBF2] border-[#F0DCA2] text-[#9A6B16]"
+                        : "bg-paper border-rule-strong text-ink"
                   }`}
                 >
                   {handsFreeEnabled && <span className="w-1.5 h-1.5 rounded-full bg-sage animate-pulse" />}
-                  Suno Cue
+                  Hey Cue
                 </kbd>
                 <span>Hands-Free</span>
               </button>

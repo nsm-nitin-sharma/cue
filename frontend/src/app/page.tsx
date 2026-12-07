@@ -4,6 +4,7 @@ import React, { useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { ArrowRight, Volume2, AlertCircle, Users, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { ConsoleDashboard } from "@/features/dashboard/ConsoleDashboard";
 import { LivingAcousticOrb } from "@/features/voice/LivingAcousticOrb";
 import { ReceiptSlipCard } from "@/features/voice/ReceiptSlipCard";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
@@ -56,6 +57,7 @@ export default function VoiceDeskPage() {
 
   const todayDate = getTodayIST();
   const entries = activeConversation.entries;
+  const isConsole = uiTheme === "console";
   const isAtelier = uiTheme === "atelier";
   const lowStockItems = products.filter((p) => p.stock <= p.lowStockThreshold).slice(0, 3);
   const pendingCustomers = customers
@@ -64,6 +66,14 @@ export default function VoiceDeskPage() {
     .slice(0, 3);
   const totalFlow = Math.max(1, todayStats.cashTotal + todayStats.udhaarTotal);
   const cashPct = Math.round((todayStats.cashTotal / totalFlow) * 100);
+
+  if (isConsole) {
+    return (
+      <AppShell>
+        <ConsoleDashboard />
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>

@@ -37,7 +37,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-ui-theme="atelier"
+      data-ui-theme="console"
       className={`${plusJakarta.variable} ${notoDevanagari.variable} ${jetbrainsMono.variable}`}
     >
       <body className="font-sans bg-paper text-ink antialiased selection:bg-vermilion-soft selection:text-ink">

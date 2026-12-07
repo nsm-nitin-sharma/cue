@@ -31,11 +31,14 @@ import {
   BarChart3,
   Sparkles,
   Camera,
+  ScanLine,
+  Settings,
 } from "lucide-react";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
-import { formatINR } from "@/lib/format";
+import { formatINR, getTodayIST } from "@/lib/format";
 import { StatusPill, ConfirmDrawer } from "@/components/ui/LedgerPrimitives";
 import { CueLogo } from "@/components/ui/CueLogo";
+import { GlobalSearchBar } from "@/components/layout/GlobalSearchBar";
 import { NewEntityPopup } from "@/features/voice/NewEntityPopup";
 
 const ThermalBillModal = dynamic(
@@ -315,10 +318,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     shiftModalOpen,
   ]);
 
+  const NAV_TABS_RESOLVED = NAV_TABS;
+  void NAV_TABS_RESOLVED;
+
+  useEffect(() => {
+    const onOpenHistory = () => setHistoryOpen(true);
+    window.addEventListener("cue:open-history", onOpenHistory);
+    return () => window.removeEventListener("cue:open-history", onOpenHistory);
+  }, []);
+
   const tierLabel =
     store.tier === "free" ? "Free" : store.tier === "growth" ? "Growth" : "Pro";
+  const isConsole = uiTheme === "console";
   const isAtelier = uiTheme === "atelier";
   const isEvaluatorAi = isDemoMode && evaluatorAiReady === true;
+
+  const todayYmd = getTodayIST();
+  const yesterdayConv = conversations.find((c) => c.date < todayYmd);
+  const todayShortLabel = (() => {
+    try {
+      return new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "numeric",
+        month: "short",
+      }).format(new Date());
+    } catch {
+      return "Today";
+    }
+  })();
+  const lowStockBadgeCount = todayStats.lowStockProducts.length;
 
   if (!authReady || (!authUser && !isDemoMode && !isLiveBackend)) {
     return (
@@ -330,10 +358,69 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className={`h-screen overflow-hidden flex flex-col bg-paper text-ink relative ${
-        isAtelier ? "atelier-canvas-bg" : ""
-      }`}
+      className={`h-screen overflow-hidden flex bg-paper text-ink relative ${
+        isConsole ? "flex-col md:flex-row" : "flex-col"
+      } ${isAtelier ? "atelier-canvas-bg" : ""}`}
     >
+      {/* CONSOLE OS — Left Vertical Rail (Desktop) */}
+      {isConsole && (
+        <aside className="hidden md:flex w-[84px] shrink-0 flex-col items-center justify-between pt-3.5 pb-12 bg-paper-elevated border-r border-rule z-30">
+          <div className="flex flex-col items-center gap-3 w-full px-2">
+            <Link
+              href="/"
+              onClick={() => prepareTabDirection(0)}
+              className="w-10 h-10 rounded-xl bg-vermilion-soft border border-[#F5D4C6] overflow-hidden flex items-center justify-center shadow-xs hover:scale-105 transition-transform"
+              title="Cue Console"
+            >
+              <CueMascot variant={mascot} mood="idle" />
+            </Link>
+
+            <nav className="flex flex-col items-center gap-1 w-full mt-1" aria-label="Primary Navigation">
+              {NAV_TABS.map((tab, idx) => {
+                const active = pathname === tab.href;
+                const Icon = tab.icon;
+                const displayLabel = tab.href === "/customers" ? "Customers" : tab.label;
+                return (
+                  <Link
+                    key={tab.href}
+                    href={tab.href}
+                    onClick={() => prepareTabDirection(idx)}
+                    className={`relative w-full py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-1 transition-all duration-150 ${
+                      active
+                        ? "bg-vermilion-soft border border-[#F5D4C6] text-vermilion font-semibold"
+                        : "text-ink-muted hover:text-ink hover:bg-paper border border-transparent"
+                    }`}
+                  >
+                    <div className="relative">
+                      <Icon className="w-[17px] h-[17px]" />
+                      {tab.href === "/inventory" && lowStockBadgeCount > 0 && (
+                        <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-crimson text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                          {lowStockBadgeCount > 9 ? "9+" : lowStockBadgeCount}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] leading-tight tracking-tight truncate max-w-full">
+                      {displayLabel}
+                    </span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setRegisterOpen(true)}
+            className="w-[60px] py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-1 text-ink-muted hover:text-ink hover:bg-paper transition-colors"
+            title="Store Settings & UI Switcher"
+            aria-label="Open settings"
+          >
+            <Settings className="w-[17px] h-[17px]" />
+            <span className="text-[10px] leading-tight">Settings</span>
+          </button>
+        </aside>
+      )}
+
       {/* ATELIER PAPER — Bespoke Floating Editorial Strip (Light, Airy, Numbered Index) */}
       {isAtelier && (
         <header className="sticky top-0 z-30 px-4 sm:px-8 pt-3 pb-2 flex items-center justify-between gap-3">
@@ -466,10 +553,155 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Column Wrapper */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 relative">
+      {/* CONSOLE OS — Clean Top Utility Header */}
+      {isConsole && (
+        <header className="sticky top-0 z-30 h-[58px] px-4 sm:px-6 bg-paper-elevated border-b border-rule flex items-center justify-between gap-3 shrink-0">
+          {/* Left Cluster: Store Name + Live Pill + Global Search */}
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <Link
+              href="/"
+              className="md:hidden w-8 h-8 rounded-lg bg-vermilion-soft border border-[#F5D4C6] overflow-hidden shrink-0"
+              title="Cue Console"
+            >
+              <CueMascot variant={mascot} mood="idle" />
+            </Link>
+
+            {authUser || isDemoMode ? (
+              <div className="relative min-w-0 shrink">
+                <button
+                  type="button"
+                  onClick={() => setAccountMenuOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-[15px] font-semibold tracking-tight text-ink hover:text-vermilion transition-colors max-w-[120px] lg:max-w-[185px]"
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                >
+                  <span className="truncate">
+                    {store.name && store.name !== "My Store" ? store.name : "My Store"}
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <span className="text-[15px] font-semibold tracking-tight text-ink truncate">
+                {store.name || "Cue"}
+              </span>
+            )}
+
+            <span
+              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${
+                isLiveBackend || isEvaluatorAi
+                  ? "bg-sage-soft text-sage"
+                  : "bg-ochre-soft text-ochre"
+              }`}
+              title={
+                isLiveBackend
+                  ? "Connected to Live Cloud Store"
+                  : isEvaluatorAi
+                    ? "Evaluator Mode · Live Gemini + Groq"
+                    : "Local Preview Mode"
+              }
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  isLiveBackend || isEvaluatorAi ? "bg-sage" : "bg-ochre"
+                }`}
+              />
+              {isLiveBackend ? "Live" : isEvaluatorAi ? "Live AI" : "Local"}
+            </span>
+
+            <GlobalSearchBar />
+          </div>
+
+          {/* Right Cluster: Yesterday/Today Date Pill + Sync + Scan + Cash Drawer */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden md:flex items-center p-0.5 rounded-xl bg-paper-subtle border border-rule">
+              {yesterdayConv && (
+                <button
+                  type="button"
+                  onClick={() => setActiveDate(yesterdayConv.date)}
+                  className={`hidden lg:inline-flex px-2 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+                    activeDate === yesterdayConv.date
+                      ? "bg-paper-elevated text-ink shadow-xs font-semibold"
+                      : "text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  Yesterday
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setActiveDate(todayYmd)}
+                className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  activeDate === todayYmd
+                    ? "bg-paper-elevated text-ink shadow-xs font-semibold"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                Today · {todayShortLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(true)}
+                className="p-1.5 rounded-lg text-ink-muted hover:text-ink transition-colors"
+                title="Open 30-day session history"
+                aria-label="Open 30-day session history"
+              >
+                <CalendarDays className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setRegisterOpen(true)}
+              className="hidden lg:inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-mono text-ink-secondary hover:text-ink transition-colors whitespace-nowrap"
+              title="Sync & Network Controls"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  isOffline || offlineQueue.length > 0 ? "bg-ochre" : "bg-sage"
+                }`}
+              />
+              <span>
+                {isOffline ? "Offline" : "Synced"} · {offlineQueue.length} queued
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-rule-strong hover:border-ink text-ink transition-colors"
+              title="POS Barcode & AI Bill Scanner"
+            >
+              <ScanLine className="w-3.5 h-3.5 text-ink-secondary" />
+              <span className="hidden sm:inline">Scan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShiftModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-rule-strong hover:border-ink text-ink transition-colors"
+              title="Cash Drawer & Shift Closing"
+            >
+              <Wallet className="w-3.5 h-3.5 text-ink-secondary" />
+              <span className="hidden sm:inline">Cash Drawer</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setRegisterOpen(true)}
+              className="md:hidden p-1.5 rounded-xl bg-white border border-rule-strong text-ink-secondary hover:text-ink"
+              title="Settings"
+              aria-label="Open settings"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+            </button>
+          </div>
+        </header>
+      )}
+
       {/* Precision Institutional Top Bar (Classic Mode Only) */}
       <header
         className={`sticky top-0 z-30 h-14 px-4 sm:px-8 items-center justify-between gap-4 bg-paper-elevated/95 backdrop-blur-md border-b border-rule ${
-          isAtelier ? "hidden" : "flex"
+          isAtelier || isConsole ? "hidden" : "flex"
         }`}
       >
         {/* Left: Monogram + Business + Active Day */}
@@ -708,7 +940,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 active ? "bg-ink text-paper-elevated" : "text-ink-secondary"
               }`}
             >
-              {tab.label}
+              {isConsole && tab.href === "/customers" ? "Customers" : tab.label}
             </Link>
           );
         })}
@@ -745,12 +977,73 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </main>
 
+      {/* Account Menu Backdrop & Popover for Console Mode Store Click */}
+      {isConsole && (authUser || isDemoMode) && accountMenuOpen && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setAccountMenuOpen(false)} />
+          <div
+            role="menu"
+            className="fixed top-14 left-4 md:left-24 w-64 rounded-xl bg-paper-elevated border border-rule-strong shadow-dock z-50 overflow-hidden animate-panel-expand"
+          >
+            <div className="p-3.5 border-b border-rule bg-paper/60">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-ink truncate">
+                  {store.name || "My Store"}
+                </p>
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono uppercase bg-paper-subtle border border-rule text-ink-secondary shrink-0">
+                  {tierLabel}
+                </span>
+              </div>
+              {store.city && <p className="text-[11px] text-ink-muted mt-0.5 truncate">{store.city}</p>}
+            </div>
+            <div className="p-3.5 border-b border-rule space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] text-ink-muted">
+                <UserCheck className="w-3 h-3 text-sage shrink-0" />
+                <span>Signed in as</span>
+              </div>
+              <p className="text-xs font-medium text-ink truncate">
+                {authUser?.name ?? "Evaluator (Demo Store)"}
+              </p>
+              {authUser?.email && authUser.email !== authUser.name && (
+                <p className="text-[11px] font-mono text-ink-muted truncate">{authUser.email}</p>
+              )}
+            </div>
+            <div className="p-1.5 space-y-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  setRegisterOpen(true);
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs text-ink-secondary hover:text-ink hover:bg-paper transition-colors text-left"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                Store &amp; UI Controls
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  signOut();
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-crimson hover:bg-paper transition-colors text-left"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
       {/* Persistent Mini Voice Trigger on Secondary Views */}
       {pathname !== "/" && (
         <Link
           href="/"
           onClick={() => prepareTabDirection(0)}
-          className="fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-ink hover:bg-vermilion text-paper-elevated shadow-orb transition-colors"
+          className={`${
+            isConsole ? "md:hidden" : ""
+          } fixed bottom-6 right-6 z-30 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-ink hover:bg-vermilion text-paper-elevated shadow-orb transition-colors`}
           title="Return to Voice Console"
         >
           <Mic className="w-4 h-4" />
@@ -888,24 +1181,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   UI Experience
                 </p>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   {(
                     [
                       {
-                        id: "classic",
-                        name: "Warm Ledger",
-                        subtitle: "Classic light · Top bar",
-                        swatchBg: "bg-[#F7F8FA] border-[#D0D5DD]",
-                        swatchBar: "bg-[#0F172A]",
-                        swatchAccent: "bg-[#1D4ED8]",
+                        id: "console",
+                        name: "Console OS",
+                        subtitle: "New · Sidebar",
+                        swatchBg: "bg-[#F4F1EA] border-[#E2DDD0]",
+                        swatchBar: "bg-[#FCFAF6]",
+                        swatchAccent: "bg-[#C84723]",
                       },
                       {
                         id: "atelier",
                         name: "Atelier Paper",
-                        subtitle: "Warm linen · Split desk",
+                        subtitle: "Previous · Split",
                         swatchBg: "bg-[#F4F1EA] border-[#DDD6C8]",
                         swatchBar: "bg-[#FCFBF7]",
                         swatchAccent: "bg-[#C2410C]",
+                      },
+                      {
+                        id: "classic",
+                        name: "Warm Ledger",
+                        subtitle: "Classic · Top bar",
+                        swatchBg: "bg-[#F7F8FA] border-[#D0D5DD]",
+                        swatchBar: "bg-[#0F172A]",
+                        swatchAccent: "bg-[#1D4ED8]",
                       },
                     ] as {
                       id: UIThemeMode;

@@ -91,6 +91,12 @@ export default function InventoryPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [showAdd, editingId]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const initialQ = new URLSearchParams(window.location.search).get("q");
+    if (initialQ) setQuery(initialQ);
+  }, []);
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
