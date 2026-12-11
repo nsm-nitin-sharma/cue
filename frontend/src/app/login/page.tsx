@@ -17,6 +17,16 @@ import {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function isOnboardingRequiredError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message.toLowerCase() : "";
+  return (
+    msg.includes("no active store") ||
+    msg.includes("no store") ||
+    msg.includes("404") ||
+    msg.includes("onboard")
+  );
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [checkingSession, setCheckingSession] = useState(true);
@@ -52,8 +62,8 @@ export default function LoginPage() {
             try {
               await fetchWorkspaceBootstrap();
               return "home" as const;
-            } catch {
-              return "onboarding" as const;
+            } catch (err) {
+              return isOnboardingRequiredError(err) ? ("onboarding" as const) : ("no-session" as const);
             }
           })(),
           new Promise<"timeout">((resolve) => {
@@ -104,6 +114,22 @@ export default function LoginPage() {
     }
     setLoading(true);
     setMessage(null);
+    const routeAfterAuth = async () => {
+      try {
+        await fetchWorkspaceBootstrap();
+        router.replace("/");
+      } catch (err) {
+        if (isOnboardingRequiredError(err)) {
+          router.replace("/onboarding");
+          return;
+        }
+        throw new Error(
+          err instanceof Error && err.message !== "Failed to fetch"
+            ? `Signed in, but Cue server returned: ${err.message}`
+            : "Signed in, but could not reach the Cue server. If the backend is waking up, please wait a few seconds and try again."
+        );
+      }
+    };
     try {
       if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
@@ -119,12 +145,7 @@ export default function LoginPage() {
         }
         if (data.session) {
           triggerHaptic("success");
-          try {
-            await fetchWorkspaceBootstrap();
-            router.replace("/");
-          } catch {
-            router.replace("/onboarding");
-          }
+          await routeAfterAuth();
           return;
         }
         triggerHaptic("success");
@@ -136,12 +157,7 @@ export default function LoginPage() {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
         triggerHaptic("success");
-        try {
-          await fetchWorkspaceBootstrap();
-          router.replace("/");
-        } catch {
-          router.replace("/onboarding");
-        }
+        await routeAfterAuth();
       }
     } catch (err) {
       triggerHaptic("error");
