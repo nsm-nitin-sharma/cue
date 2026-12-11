@@ -563,94 +563,88 @@ export function CustomersView() {
           ariaLabel={activeCustomer ? `Settle with ${activeCustomer.name}` : "Settle payment"}
         >
           {activeCustomer && (
-            <form onSubmit={handleCollect} className="p-6 space-y-5">
+            <form onSubmit={handleCollect} className="bg-white p-6 space-y-5 rounded-[inherit]">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="type-title-2 text-ink">Settle with {activeCustomer.name}</h2>
-                  <p className="text-[0.875rem] font-medium text-ochre mt-0.5">
+                  <p className="text-[12px] font-medium text-[#6E6E73]">
                     {formatINR(activeCustomer.outstandingBalance)} due
                   </p>
+                  <h2 className="text-[22px] font-bold tracking-[-0.025em] text-[#1D1D1F] mt-0.5">
+                    Settle with {activeCustomer.name}
+                  </h2>
                 </div>
-                <AppleButton
-                  variant="ghost"
-                  size="icon"
-                  hitPadding
+                <button
+                  type="button"
                   onClick={() => setActiveCustomer(null)}
                   aria-label="Close settle dialog"
+                  className="w-8 h-8 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#6E6E73] hover:text-[#1D1D1F] inline-flex items-center justify-center transition-colors apple-pressable apple-focus-ring shrink-0"
                 >
                   <X className="w-4 h-4" />
-                </AppleButton>
+                </button>
               </div>
 
-              <div className="space-y-4">
-                <div>
-                  <AppleInput
-                    label="Received"
-                    type="number"
-                    required
-                    autoFocus
-                    min={1}
-                    step="any"
-                    value={payAmount}
-                    onChange={(e) => setPayAmount(e.target.value)}
-                    className="font-mono type-metric text-[1.125rem] font-semibold"
-                    rightSlot={
-                      <button
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic("selection");
-                          setPayAmount(String(activeCustomer.outstandingBalance));
-                        }}
-                        className="apple-pressable px-2.5 py-1 rounded-md text-[0.75rem] font-medium bg-[#EBF4FF] text-[#0071E3]"
-                      >
-                        Full
-                      </button>
-                    }
-                  />
-                  <p className="text-[0.75rem] text-ink-muted mt-1.5">
-                    For a part payment, type a smaller amount.
-                  </p>
-                </div>
+              <div className="space-y-2.5">
+                <div className="bg-[#F6F6F8] rounded-2xl divide-y divide-black/[0.06]">
+                  <div className="flex items-center px-4 min-h-[50px] gap-3">
+                    <label htmlFor="khata-received" className="w-24 shrink-0 text-[13px] text-[#6E6E73]">
+                      Received
+                    </label>
+                    <div className="flex items-center gap-1 flex-1 min-w-0">
+                      <span className="text-[18px] font-bold text-[#1D1D1F]">₹</span>
+                      <input
+                        id="khata-received"
+                        type="number"
+                        required
+                        autoFocus
+                        min={1}
+                        step="any"
+                        value={payAmount}
+                        onChange={(e) => setPayAmount(e.target.value)}
+                        className="w-full bg-transparent text-[19px] font-bold font-mono tabular-nums text-[#1D1D1F] focus:outline-none py-1.5"
+                      />
+                    </div>
+                  </div>
 
-                <div className="space-y-1.5">
-                  <span className="block text-[0.75rem] font-medium text-ink-secondary">
-                    Paid by
-                  </span>
-                  <AppleSegmentedControl
-                    ariaLabel="Paid by"
-                    value={payMethod}
-                    onChange={setPayMethod}
-                    className="w-full justify-between"
-                    options={[
-                      { value: "cash", label: "Cash" },
-                      { value: "upi", label: "Online" },
-                    ]}
-                  />
-                </div>
+                  <div className="flex items-center px-4 min-h-[48px] gap-3">
+                    <span className="w-24 shrink-0 text-[13px] text-[#6E6E73]">Paid by</span>
+                    <AppleSegmentedControl
+                      ariaLabel="Paid by"
+                      size="sm"
+                      value={payMethod}
+                      onChange={setPayMethod}
+                      options={[
+                        { value: "cash", label: "Cash" },
+                        { value: "upi", label: "Online" },
+                      ]}
+                    />
+                  </div>
 
-                <div className="px-3.5 py-2.5 rounded-xl bg-sage-soft border border-sage/20 flex items-center justify-between gap-2">
-                  <span className="text-[0.8125rem] font-medium text-sage">Balance after</span>
-                  <span className="text-[0.875rem] font-semibold text-sage font-mono">
-                    {balanceAfter <= 0.009
-                      ? "₹0, fully settled"
-                      : `${formatINR(balanceAfter)} remaining`}
-                  </span>
+                  <div className="flex items-center px-4 min-h-[46px] gap-3">
+                    <span className="w-24 shrink-0 text-[13px] text-[#6E6E73]">Balance after</span>
+                    <span className="text-[13px] font-semibold text-[#1C8742]">
+                      {balanceAfter <= 0.009
+                        ? "₹0, fully settled"
+                        : `${formatINR(balanceAfter)} remaining`}
+                    </span>
+                  </div>
                 </div>
+                <p className="px-1 text-[11px] text-[#86868B]">
+                  For a part payment, type a smaller amount.
+                </p>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-1">
-                <AppleButton
-                  variant="secondary"
-                  size="md"
+              <div className="flex items-center gap-2.5 pt-1">
+                <button
+                  type="button"
                   onClick={() => setActiveCustomer(null)}
+                  className="apple-pressable apple-focus-ring inline-flex items-center justify-center h-10 px-5 rounded-full text-[13px] font-medium bg-[#EFEFF4] hover:bg-[#E5E5EA] text-[#1D1D1F] transition-colors"
                 >
                   Cancel
-                </AppleButton>
+                </button>
                 <button
                   type="submit"
-                  className="apple-pressable apple-focus-ring inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-full text-[0.875rem] font-medium bg-[#1D1D1F] text-white hover:bg-[#1D1D1F]/90 transition-colors"
+                  className="flex-1 apple-pressable apple-focus-ring inline-flex items-center justify-center h-10 px-5 rounded-full text-[13px] font-medium bg-[#1D1D1F] text-white hover:bg-[#1D1D1F]/90 transition-colors"
                 >
-                  <Check className="w-4 h-4" />
                   Settle {formatINR(receivedNum > 0 ? receivedNum : activeCustomer.outstandingBalance)}
                 </button>
               </div>
@@ -667,44 +661,50 @@ export function CustomersView() {
           ariaLabel={remindCustomer ? `Remind ${remindCustomer.name}` : "WhatsApp reminder"}
         >
           {remindCustomer && (
-            <form onSubmit={handleSendWhatsApp} className="p-6 space-y-5">
+            <form onSubmit={handleSendWhatsApp} className="bg-white p-6 space-y-5 rounded-[inherit]">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="type-title-2 text-ink">Remind {remindCustomer.name}</h2>
-                  <p className="text-[0.8125rem] font-medium text-sage mt-0.5">
-                    WhatsApp reminder
-                  </p>
+                  <p className="text-[12px] font-medium text-[#6E6E73]">WhatsApp reminder</p>
+                  <h2 className="text-[22px] font-bold tracking-[-0.025em] text-[#1D1D1F] mt-0.5">
+                    Remind {remindCustomer.name}
+                  </h2>
                 </div>
-                <AppleButton
-                  variant="ghost"
-                  size="icon"
-                  hitPadding
+                <button
+                  type="button"
                   onClick={() => setRemindCustomer(null)}
                   aria-label="Close reminder dialog"
+                  className="w-8 h-8 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#6E6E73] hover:text-[#1D1D1F] inline-flex items-center justify-center transition-colors apple-pressable apple-focus-ring shrink-0"
                 >
                   <X className="w-4 h-4" />
-                </AppleButton>
+                </button>
               </div>
 
-              <div className="space-y-4">
-                <AppleInput
-                  label="Phone"
-                  type="tel"
-                  placeholder="+91 98765 43210"
-                  value={remindPhone}
-                  onChange={(e) => setRemindPhone(e.target.value)}
-                  className="font-mono"
-                  error={
-                    !remindPhone.trim()
-                      ? "A number is needed before this can be sent."
-                      : undefined
-                  }
-                />
+              <div className="space-y-3.5">
+                <div className="space-y-1.5">
+                  <div className="bg-[#F6F6F8] rounded-2xl px-4 min-h-[46px] flex items-center gap-3">
+                    <label htmlFor="remind-phone" className="w-20 shrink-0 text-[13px] text-[#6E6E73]">
+                      Phone
+                    </label>
+                    <input
+                      id="remind-phone"
+                      type="tel"
+                      placeholder={`Add ${remindCustomer.name}'s number`}
+                      value={remindPhone}
+                      onChange={(e) => setRemindPhone(e.target.value)}
+                      className="flex-1 min-w-0 bg-transparent text-[14px] font-mono text-[#1D1D1F] placeholder:font-sans placeholder:text-[#8E8E93] focus:outline-none py-2"
+                    />
+                  </div>
+                  {!remindPhone.trim() && (
+                    <p className="px-1 text-[11px] text-[#86868B]">
+                      A number is needed before this can be sent.
+                    </p>
+                  )}
+                </div>
 
                 <div className="space-y-1.5">
                   <label
                     htmlFor="whatsapp-reminder-msg"
-                    className="block text-[0.75rem] font-medium text-ink-secondary"
+                    className="block px-1 text-[12px] font-medium text-[#6E6E73]"
                   >
                     Message
                   </label>
@@ -713,25 +713,24 @@ export function CustomersView() {
                     rows={4}
                     value={remindMessage}
                     onChange={(e) => setRemindMessage(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-sage-soft/75 border border-sage/25 text-[0.875rem] text-ink leading-relaxed focus:outline-none focus:border-sage focus:ring-2 focus:ring-sage/20"
+                    className="w-full px-4 py-3 rounded-2xl bg-[#EAF6EC] text-[13px] text-[#1D1D1F] leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#1C8742]/20"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-1">
-                <AppleButton
-                  variant="secondary"
-                  size="md"
+              <div className="flex items-center gap-2.5 pt-1">
+                <button
+                  type="button"
                   onClick={() => setRemindCustomer(null)}
+                  className="apple-pressable apple-focus-ring inline-flex items-center justify-center h-10 px-5 rounded-full text-[13px] font-medium bg-[#EFEFF4] hover:bg-[#E5E5EA] text-[#1D1D1F] transition-colors"
                 >
                   Cancel
-                </AppleButton>
+                </button>
                 <button
                   type="submit"
                   disabled={!remindPhone.trim()}
-                  className="apple-pressable apple-focus-ring inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-full text-[0.875rem] font-medium bg-sage text-white hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+                  className="flex-1 apple-pressable apple-focus-ring inline-flex items-center justify-center h-10 px-5 rounded-full text-[13px] font-medium bg-[#1C8742] text-white hover:opacity-90 disabled:bg-[#B4B4B8] disabled:cursor-not-allowed transition-colors"
                 >
-                  <MessageCircle className="w-4 h-4" />
                   Send on WhatsApp
                 </button>
               </div>
@@ -748,79 +747,96 @@ export function CustomersView() {
           ariaLabel={ledgerTab === "suppliers" ? "Edit supplier" : "Edit customer"}
         >
           {editingCustomer && (
-            <form onSubmit={handleSaveEdit} className="p-6 space-y-5">
+            <form onSubmit={handleSaveEdit} className="bg-white p-6 space-y-5 rounded-[inherit]">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="type-title-2 text-ink">
+                  <p className="text-[12px] font-medium text-[#6E6E73]">
                     {ledgerTab === "suppliers" ? "Edit supplier" : "Edit customer"}
+                  </p>
+                  <h2 className="text-[22px] font-bold tracking-[-0.025em] text-[#1D1D1F] mt-0.5">
+                    {editName.trim() || editingCustomer.name}
                   </h2>
                 </div>
-                <AppleButton
-                  variant="ghost"
-                  size="icon"
-                  hitPadding
+                <button
+                  type="button"
                   onClick={() => setEditingCustomer(null)}
                   aria-label="Close edit dialog"
+                  className="w-8 h-8 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#6E6E73] hover:text-[#1D1D1F] inline-flex items-center justify-center transition-colors apple-pressable apple-focus-ring shrink-0"
                 >
                   <X className="w-4 h-4" />
-                </AppleButton>
+                </button>
               </div>
 
-              <div className="space-y-3.5">
-                <AppleInput
-                  label="Name"
-                  type="text"
-                  required
-                  autoFocus={!focusPhoneOnEdit}
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                />
-                <AppleInput
-                  label="Phone"
-                  type="tel"
-                  autoFocus={focusPhoneOnEdit}
-                  value={editPhone}
-                  onChange={(e) => setEditPhone(e.target.value)}
-                  placeholder="+91 98765 43210"
-                  className="font-mono"
-                />
-                <AppleInput
-                  label="Area"
-                  type="text"
-                  value={editArea}
-                  onChange={(e) => setEditArea(e.target.value)}
-                  placeholder="Sector / Street"
-                />
+              <div className="space-y-3">
+                <div className="bg-[#F6F6F8] rounded-2xl divide-y divide-black/[0.06]">
+                  <div className="flex items-center px-4 min-h-[46px] gap-3">
+                    <label htmlFor="edit-cust-name" className="w-20 shrink-0 text-[13px] text-[#6E6E73]">
+                      Name
+                    </label>
+                    <input
+                      id="edit-cust-name"
+                      type="text"
+                      required
+                      autoFocus={!focusPhoneOnEdit}
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      className="flex-1 min-w-0 bg-transparent text-[14px] text-[#1D1D1F] focus:outline-none py-2"
+                    />
+                  </div>
+                  <div className="flex items-center px-4 min-h-[46px] gap-3">
+                    <label htmlFor="edit-cust-phone" className="w-20 shrink-0 text-[13px] text-[#6E6E73]">
+                      Phone
+                    </label>
+                    <input
+                      id="edit-cust-phone"
+                      type="tel"
+                      autoFocus={focusPhoneOnEdit}
+                      value={editPhone}
+                      onChange={(e) => setEditPhone(e.target.value)}
+                      placeholder="10-digit mobile number"
+                      className="flex-1 min-w-0 bg-transparent text-[14px] font-mono text-[#1D1D1F] placeholder:font-sans placeholder:text-[#8E8E93] focus:outline-none py-2"
+                    />
+                  </div>
+                  <div className="flex items-center px-4 min-h-[46px] gap-3">
+                    <label htmlFor="edit-cust-area" className="w-20 shrink-0 text-[13px] text-[#6E6E73]">
+                      Area
+                    </label>
+                    <input
+                      id="edit-cust-area"
+                      type="text"
+                      value={editArea}
+                      onChange={(e) => setEditArea(e.target.value)}
+                      placeholder="Street or locality"
+                      className="flex-1 min-w-0 bg-transparent text-[14px] text-[#1D1D1F] placeholder:text-[#8E8E93] focus:outline-none py-2"
+                    />
+                  </div>
+                </div>
 
-                <div className="space-y-1.5 pt-1">
-                  <span className="block text-[0.75rem] font-medium text-ink-secondary">
-                    Balance
-                  </span>
-                  <div className="px-3.5 py-2.5 rounded-xl bg-paper-subtle/70 border border-rule flex items-center justify-between">
-                    <span className="type-metric font-semibold text-ink">
+                <div className="space-y-1.5">
+                  <div className="bg-[#F6F6F8] rounded-2xl px-4 min-h-[46px] flex items-center gap-3">
+                    <span className="w-20 shrink-0 text-[13px] text-[#6E6E73]">Balance</span>
+                    <span className="text-[14px] font-bold font-mono tabular-nums text-[#1D1D1F]">
                       {formatINR(editingCustomer.outstandingBalance)}
                     </span>
-                    <span className="text-[0.75rem] text-ink-muted">Read-only</span>
                   </div>
-                  <p className="text-[0.75rem] text-ink-muted">
+                  <p className="px-1 text-[11px] text-[#86868B]">
                     The balance changes only through bills and payments.
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-1">
-                <AppleButton
-                  variant="secondary"
-                  size="md"
+              <div className="flex items-center gap-2.5 pt-1">
+                <button
+                  type="button"
                   onClick={() => setEditingCustomer(null)}
+                  className="apple-pressable apple-focus-ring inline-flex items-center justify-center h-10 px-5 rounded-full text-[13px] font-medium bg-[#EFEFF4] hover:bg-[#E5E5EA] text-[#1D1D1F] transition-colors"
                 >
                   Cancel
-                </AppleButton>
+                </button>
                 <button
                   type="submit"
-                  className="apple-pressable apple-focus-ring inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-full text-[0.875rem] font-medium bg-[#1D1D1F] text-white hover:bg-[#1D1D1F]/90 transition-colors"
+                  className="flex-1 apple-pressable apple-focus-ring inline-flex items-center justify-center h-10 px-5 rounded-full text-[13px] font-medium bg-[#1D1D1F] text-white hover:bg-[#1D1D1F]/90 transition-colors"
                 >
-                  <Pencil className="w-3.5 h-3.5" />
                   Save changes
                 </button>
               </div>

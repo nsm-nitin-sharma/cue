@@ -30,12 +30,12 @@ function StockMiniBars({ stock, threshold }: { stock: number; threshold: number 
   const maxRef = Math.max(10, threshold * 2);
   const filled = stock <= 0 ? 0 : Math.max(1, Math.min(5, Math.round((stock / maxRef) * 5)));
   return (
-    <div className="flex items-center gap-[3px] mt-1" aria-hidden="true">
+    <div className="flex items-center gap-1 mt-1.5" aria-hidden="true">
       {Array.from({ length: 5 }).map((_, idx) => (
         <span
           key={idx}
-          className={`w-1.5 h-2.5 rounded-[1.5px] ${
-            idx < filled ? "bg-[#EA580C]" : "bg-[#E5E5EA]"
+          className={`w-3 h-[4px] rounded-full ${
+            idx < filled ? "bg-[#E05E22]" : "bg-[#E5E5EA]"
           }`}
         />
       ))}
@@ -555,42 +555,39 @@ export function ConsoleDashboard() {
         </div>
 
         {/* Right Sidebar Operational Rail (1-col mobile, 2-col tablet, 1-col rail on desktop) */}
-        <aside className="grid grid-cols-1 md:grid-cols-2 lg:flex lg:flex-col gap-3 lg:min-h-0 lg:overflow-y-auto no-scrollbar pb-2">
-          {/* 1. Needs you Card (with stacked card edges peeking underneath) */}
+        <aside className="grid grid-cols-1 md:grid-cols-2 lg:flex lg:flex-col gap-3.5 lg:min-h-0 lg:overflow-y-auto no-scrollbar pb-2">
+          {/* 1. Needs you Card (borderless warm cream card with stacked edges peeking underneath) */}
           {pendingConfirmation ? (
-            <div className="rounded-[1rem] border border-[#F59E0B]/30 bg-[#FFF6EB] shadow-[0_1px_2px_rgba(29,29,31,0.04)] p-4 space-y-3">
+            <div className="rounded-[1.125rem] bg-[#FDF2E4] shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 sm:p-5 space-y-3.5">
               <div className="flex items-center justify-between">
-                <span className="type-footnote font-semibold text-[#1D1D1F]">Needs you</span>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FFE8D1] text-[#C2410C]">
+                <span className="text-[12px] font-medium text-[#8A5A2B]">Needs you</span>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 text-[#9A4E1C] tabular-nums">
                   1 of 1
                 </span>
               </div>
-              <div className="flex items-start gap-2.5">
-                <div className="w-8 h-8 rounded-[0.55rem] bg-gradient-to-br from-[#FFF3E6] to-[#FFE2C6] border border-[#F97316]/25 overflow-hidden shrink-0">
-                  <CueMascot variant={mascot} mood="thinking" />
-                </div>
-                <div className="min-w-0">
-                  <p className="type-footnote font-semibold text-[#1D1D1F]">{pendingConfirmation.title}</p>
-                  <p className="type-caption text-[#6E6E73] mt-0.5 leading-relaxed">
-                    {pendingConfirmation.description}
-                  </p>
-                </div>
+              <div>
+                <p className="text-[15px] font-semibold text-[#1D1D1F] leading-snug">
+                  {pendingConfirmation.title}
+                </p>
+                <p className="type-caption text-[#6E6E73] mt-1 leading-relaxed">
+                  {pendingConfirmation.description}
+                </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 pt-0.5">
                 <button
                   type="button"
                   onClick={() => {
                     triggerHaptic("success");
                     confirmPendingHighValue();
                   }}
-                  className="apple-pressable apple-focus-ring px-3.5 py-1.5 rounded-full bg-[#1D1D1F] hover:bg-[#1D1D1F]/90 text-white text-[12px] font-medium"
+                  className="apple-pressable apple-focus-ring px-4 py-2 rounded-full bg-[#1D1D1F] hover:bg-[#1D1D1F]/90 text-white text-[12px] font-medium"
                 >
                   Approve &amp; save
                 </button>
                 <button
                   type="button"
                   onClick={cancelPendingHighValue}
-                  className="apple-pressable apple-focus-ring px-3.5 py-1.5 rounded-full bg-[#EFEFF4] hover:bg-[#E5E5EA] text-[#1D1D1F] text-[12px] font-medium"
+                  className="apple-pressable apple-focus-ring px-4 py-2 rounded-full bg-white hover:bg-white/85 text-[#1D1D1F] text-[12px] font-medium shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
                 >
                   Dismiss
                 </button>
@@ -601,41 +598,36 @@ export function ConsoleDashboard() {
               {approvalCandidates.length > 2 && (
                 <div
                   aria-hidden="true"
-                  className="absolute -bottom-2.5 inset-x-4 h-3 rounded-b-[1rem] bg-[#FFE7CC] border border-t-0 border-[#F59E0B]/20"
+                  className="absolute -bottom-2.5 inset-x-4 h-3 rounded-b-[1.125rem] bg-[#F6E2C8]"
                 />
               )}
               {approvalCandidates.length > 1 && (
                 <div
                   aria-hidden="true"
-                  className="absolute -bottom-1.5 inset-x-2 h-3 rounded-b-[1rem] bg-[#FFF0DD] border border-t-0 border-[#F59E0B]/25"
+                  className="absolute -bottom-1.5 inset-x-2 h-3 rounded-b-[1.125rem] bg-[#FAEBD7]"
                 />
               )}
-              <div className="relative rounded-[1rem] border border-[#F59E0B]/30 bg-[#FFF6EB] shadow-[0_1px_2px_rgba(29,29,31,0.04)] p-4 space-y-3">
+              <div className="relative rounded-[1.125rem] bg-[#FDF2E4] shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 sm:p-5 space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="type-footnote font-semibold text-[#1D1D1F]">Needs you</span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#FFE8D1] text-[#C2410C] tabular-nums">
+                  <span className="text-[12px] font-medium text-[#8A5A2B]">Needs you</span>
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 text-[#9A4E1C] tabular-nums">
                     1 of {approvalCandidates.length}
                   </span>
                 </div>
-                <div className="flex items-start gap-2.5">
-                  <div className="w-8 h-8 rounded-[0.55rem] bg-gradient-to-br from-[#FFF3E6] to-[#FFE2C6] border border-[#F97316]/25 overflow-hidden shrink-0">
-                    <CueMascot variant={mascot} mood="idle" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="type-footnote font-semibold text-[#1D1D1F]">
-                      {topApprovalProduct.name}{" "}
-                      {topApprovalProduct.stock <= 0 ? "is out of stock" : "is running low"}
-                    </p>
-                    <p className="type-caption text-[#6E6E73] mt-0.5 leading-relaxed">
-                      Cue prepared a reorder message for your supplier.
-                    </p>
-                  </div>
+                <div>
+                  <p className="text-[15px] font-semibold text-[#1D1D1F] leading-snug">
+                    {topApprovalProduct.name}{" "}
+                    {topApprovalProduct.stock <= 0 ? "is out of stock" : "is running low"}
+                  </p>
+                  <p className="type-caption text-[#6E6E73] mt-1 leading-relaxed">
+                    Cue drafted a reorder message for your supplier.
+                  </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 pt-0.5">
                   <button
                     type="button"
                     onClick={(e) => openReorderDraft(topApprovalProduct, e.currentTarget)}
-                    className="apple-pressable apple-focus-ring px-4 py-1.5 rounded-full bg-[#1D1D1F] hover:bg-[#1D1D1F]/90 text-white text-[12px] font-medium shadow-sm"
+                    className="apple-pressable apple-focus-ring px-4 py-2 rounded-full bg-[#1D1D1F] hover:bg-[#1D1D1F]/90 text-white text-[12px] font-medium shadow-sm"
                   >
                     Review &amp; send
                   </button>
@@ -645,7 +637,7 @@ export function ConsoleDashboard() {
                       triggerHaptic("light");
                       setSnoozedIds((prev) => [...prev, topApprovalProduct.id]);
                     }}
-                    className="apple-pressable apple-focus-ring px-3.5 py-1.5 rounded-full bg-[#EFEFF4] hover:bg-[#E5E5EA] text-[#1D1D1F] text-[12px] font-medium"
+                    className="apple-pressable apple-focus-ring px-4 py-2 rounded-full bg-white hover:bg-white/85 text-[#1D1D1F] text-[12px] font-medium shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
                   >
                     Later
                   </button>
@@ -655,12 +647,12 @@ export function ConsoleDashboard() {
           ) : null}
 
           {/* 2. Stock alerts Card */}
-          <div className="rounded-[1rem] bg-white border border-black/[0.06] shadow-[0_1px_2px_rgba(29,29,31,0.04),0_6px_18px_rgba(29,29,31,0.04)] p-4 space-y-3">
+          <div className="rounded-[1.125rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 sm:p-5 space-y-3.5">
             <div className="flex items-center justify-between">
-              <span className="type-footnote font-semibold text-[#1D1D1F]">Stock alerts</span>
+              <span className="text-[14px] font-semibold text-[#1D1D1F]">Stock alerts</span>
               <Link
                 href="/inventory"
-                className="type-caption font-medium text-[#0071E3] hover:underline apple-hit-target"
+                className="text-[12px] font-medium text-[#0071E3] underline underline-offset-2 hover:opacity-80 apple-hit-target"
               >
                 All stock
               </Link>
@@ -668,28 +660,26 @@ export function ConsoleDashboard() {
             {sortedLowStock.length === 0 ? (
               <p className="type-footnote text-[#86868B] py-1">All inventory levels are healthy.</p>
             ) : (
-              <div className="space-y-3">
-                {sortedLowStock.slice(0, 3).map((item) => {
+              <div className="divide-y divide-black/[0.05]">
+                {sortedLowStock.slice(0, 3).map((item, idx) => {
                   const isOut = item.stock <= 0;
                   return (
-                    <div key={item.id} className="flex items-center justify-between gap-2.5">
+                    <div
+                      key={item.id}
+                      className={`flex items-center justify-between gap-2.5 ${idx === 0 ? "pb-3" : "py-3"} last:pb-0`}
+                    >
                       <div className="min-w-0 flex-1">
-                        <p className="type-footnote font-medium text-[#1D1D1F] truncate">
+                        <p className="text-[13px] font-medium text-[#1D1D1F] truncate">
                           {item.name}
-                          {item.sizeLabel ? ` · ${item.sizeLabel}` : ""}
                         </p>
-                        <p
-                          className={`text-[10px] font-mono font-semibold uppercase tracking-[0.05em] mt-0.5 ${
-                            isOut ? "text-[#C2410C]" : "text-[#86868B]"
-                          }`}
-                        >
-                          {isOut ? "OUT OF STOCK" : `Low · min ${item.lowStockThreshold}`}
+                        <p className="text-[11px] text-[#6E6E73] mt-0.5 truncate">
+                          {item.sizeLabel ? `${item.sizeLabel} ${item.baseUnit}` : item.baseUnit}
                         </p>
                         <StockMiniBars stock={item.stock} threshold={item.lowStockThreshold} />
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-2.5 shrink-0">
                         <span
-                          className={`text-base font-bold type-metric tabular-nums ${
+                          className={`text-[17px] font-bold type-metric tabular-nums ${
                             isOut ? "text-[#C2410C]" : "text-[#1D1D1F]"
                           }`}
                         >
@@ -698,11 +688,7 @@ export function ConsoleDashboard() {
                         <button
                           type="button"
                           onClick={(e) => openReorderDraft(item, e.currentTarget)}
-                          className={`apple-pressable apple-focus-ring px-3 py-1 rounded-full text-[12px] font-medium transition-colors ${
-                            isOut
-                              ? "bg-[#1D1D1F] text-white hover:bg-[#1D1D1F]/90"
-                              : "bg-[#F2F2F7] text-[#1D1D1F] hover:bg-[#E5E5EA]"
-                          }`}
+                          className="apple-pressable apple-focus-ring px-3.5 py-1.5 rounded-full bg-white border border-black/[0.08] text-[12px] font-medium text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
                         >
                           Order
                         </button>
@@ -715,13 +701,13 @@ export function ConsoleDashboard() {
           </div>
 
           {/* 3. Chat history Card */}
-          <div className="rounded-[1rem] bg-white border border-black/[0.06] shadow-[0_1px_2px_rgba(29,29,31,0.04),0_6px_18px_rgba(29,29,31,0.04)] p-4 space-y-3">
+          <div className="rounded-[1.125rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="type-footnote font-semibold text-[#1D1D1F]">Chat history</span>
+              <span className="text-[14px] font-semibold text-[#1D1D1F]">Chat history</span>
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent("cue:open-history"))}
-                className="type-caption font-medium text-[#0071E3] hover:underline apple-pressable apple-hit-target"
+                className="text-[12px] font-medium text-[#0071E3] underline underline-offset-2 hover:opacity-80 apple-pressable apple-hit-target"
               >
                 View all
               </button>
@@ -729,20 +715,22 @@ export function ConsoleDashboard() {
             {recentCommands.length === 0 ? (
               <p className="type-footnote text-[#86868B] py-1">No commands recorded today yet.</p>
             ) : (
-              <div className="space-y-2">
-                {recentCommands.map((cmd) => (
+              <div className="divide-y divide-black/[0.05]">
+                {recentCommands.map((cmd, idx) => (
                   <button
                     key={cmd.id}
                     type="button"
                     onClick={() => window.dispatchEvent(new CustomEvent("cue:open-history"))}
-                    className="w-full min-h-[2.5rem] flex items-center gap-2.5 text-left group apple-pressable rounded-[0.625rem] p-1 -mx-1 hover:bg-[#F5F5F7]"
+                    className={`w-full flex items-center gap-3 text-left group apple-pressable rounded-[0.625rem] px-1 -mx-1 hover:bg-[#F5F5F7] ${
+                      idx === 0 ? "py-2" : "py-2.5"
+                    }`}
                   >
-                    <span className="w-7 h-7 rounded-full bg-[#EBF4FF] text-[#0071E3] flex items-center justify-center shrink-0">
+                    <span className="w-8 h-8 rounded-full bg-[#EEF3FA] text-[#2563EB] flex items-center justify-center shrink-0">
                       <Mic className="w-3.5 h-3.5" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="type-footnote font-medium text-[#1D1D1F] truncate">{cmd.query}</p>
-                      <p className="type-caption text-[#86868B] truncate">{cmd.meta}</p>
+                      <p className="text-[13px] font-medium text-[#1D1D1F] truncate">{cmd.query}</p>
+                      <p className="text-[11px] text-[#6E6E73] truncate mt-0.5">{cmd.meta}</p>
                     </div>
                   </button>
                 ))}
@@ -752,34 +740,32 @@ export function ConsoleDashboard() {
 
           {/* 4. Bottom Credit Status Card */}
           <div
-            className={`rounded-[1rem] border p-3.5 flex items-center justify-between gap-2.5 ${
-              todayStats.outstandingTotal > 0
-                ? "border-[#F59E0B]/30 bg-[#FFF6EB]"
-                : "border-[#1C8742]/20 bg-[#ECFDF3]"
+            className={`rounded-[1.125rem] p-4 flex items-center justify-between gap-2.5 shadow-[0_2px_10px_rgba(29,29,31,0.03)] ${
+              todayStats.outstandingTotal > 0 ? "bg-[#FDF2E4]" : "bg-[#EAF6EC]"
             }`}
           >
-            <Link href="/customers" className="flex items-center gap-2.5 min-w-0 flex-1 apple-pressable">
+            <Link href="/customers" className="flex items-center gap-3 min-w-0 flex-1 apple-pressable">
               <span
-                className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                   todayStats.outstandingTotal > 0
                     ? "bg-[#F59E0B]/20 text-[#B25E09]"
                     : "bg-[#1C8742] text-white"
                 }`}
               >
-                <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                <Check className="w-4 h-4 stroke-[2.5]" />
               </span>
               <div className="min-w-0">
-                <p className="type-footnote font-semibold text-[#1D1D1F] truncate">
+                <p className="text-[13px] font-semibold text-[#1D1D1F] truncate">
                   {todayStats.outstandingTotal > 0
                     ? `Credit due: ${formatINR(todayStats.outstandingTotal)}`
                     : "Credit: all settled"}
                 </p>
-                <p className="type-caption text-[#6E6E73] truncate">
+                <p className="text-[11px] text-[#6E6E73] truncate mt-0.5">
                   {todayStats.outstandingTotal > 0
                     ? `${pendingCustomers.length} customer balance${
                         pendingCustomers.length === 1 ? "" : "s"
                       } pending`
-                    : "All balances are settled"}
+                    : "Every balance is cleared."}
                 </p>
               </div>
             </Link>
@@ -789,7 +775,7 @@ export function ConsoleDashboard() {
                 triggerHaptic("light");
                 setExternalTypePrompt("Credit sale for ");
               }}
-              className="apple-pressable apple-focus-ring px-3 py-1 rounded-full bg-white border border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.04)] text-[12px] font-medium text-[#1D1D1F] hover:bg-[#F5F5F7] shrink-0"
+              className="apple-pressable apple-focus-ring px-3.5 py-1.5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)] text-[12px] font-medium text-[#1D1D1F] hover:bg-[#F5F5F7] shrink-0"
             >
               + Credit
             </button>

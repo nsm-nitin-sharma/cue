@@ -163,69 +163,53 @@ export function ReportsView() {
         {/* 4 Separate White Stat Boxes */}
         <section
           aria-label="Daily financial snapshot"
-          className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-3"
         >
-          <AppleCard
-            variant="elevated"
-            padding="md"
-            className="bg-paper-elevated flex flex-col justify-between min-h-[108px]"
-          >
-            <p className="text-[0.8125rem] font-medium text-ink-secondary">Today sales</p>
+          <div className="rounded-[1rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 flex flex-col justify-between min-h-[104px]">
+            <p className="text-[11px] font-medium tracking-[0.01em] text-[#6E6E73]">Today sales</p>
             <Amount
               value={todayStats.salesTotal}
-              className="type-metric text-[1.625rem] sm:text-[1.875rem] font-bold text-ink mt-1.5 block"
+              className="text-[1.625rem] sm:text-[1.75rem] font-bold tracking-tight type-metric text-[#1D1D1F] mt-1 block"
             />
-            <p className="type-footnote text-ink-muted mt-1.5 truncate">
+            <p className="type-footnote text-[#6E6E73] mt-2 truncate">
               {todayBillsCount} {todayBillsCount === 1 ? "bill" : "bills"} · {totalRecords} total records
             </p>
-          </AppleCard>
+          </div>
 
-          <AppleCard
-            variant="elevated"
-            padding="md"
-            className="bg-paper-elevated flex flex-col justify-between min-h-[108px]"
-          >
-            <p className="text-[0.8125rem] font-medium text-ink-secondary">Collected</p>
+          <div className="rounded-[1rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 flex flex-col justify-between min-h-[104px]">
+            <p className="text-[11px] font-medium tracking-[0.01em] text-[#6E6E73]">Collected</p>
             <Amount
               value={todayStats.cashTotal}
-              className="type-metric text-[1.625rem] sm:text-[1.875rem] font-bold text-sage mt-1.5 block"
+              className="text-[1.625rem] sm:text-[1.75rem] font-bold tracking-tight type-metric text-[#1C8742] mt-1 block"
             />
-            <p className="type-footnote text-ink-muted mt-1.5 truncate">
+            <p className="type-footnote text-[#6E6E73] mt-2 truncate">
               Cash &amp; digital inflow
             </p>
-          </AppleCard>
+          </div>
 
-          <AppleCard
-            variant="elevated"
-            padding="md"
-            className="bg-paper-elevated flex flex-col justify-between min-h-[108px]"
-          >
-            <p className="text-[0.8125rem] font-medium text-ink-secondary">Expenses</p>
+          <div className="rounded-[1rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 flex flex-col justify-between min-h-[104px]">
+            <p className="text-[11px] font-medium tracking-[0.01em] text-[#6E6E73]">Expenses</p>
             <Amount
               value={todayStats.expensesTotal}
-              className="type-metric text-[1.625rem] sm:text-[1.875rem] font-bold text-crimson mt-1.5 block"
+              className="text-[1.625rem] sm:text-[1.75rem] font-bold tracking-tight type-metric text-crimson mt-1 block"
             />
-            <p className="type-footnote text-ink-muted mt-1.5 truncate">
+            <p className="type-footnote text-[#6E6E73] mt-2 truncate">
               Today shop outflows
             </p>
-          </AppleCard>
+          </div>
 
-          <AppleCard
-            variant="elevated"
-            padding="md"
-            className="bg-paper-elevated flex flex-col justify-between min-h-[108px]"
-          >
-            <p className="text-[0.8125rem] font-medium text-ink-secondary">Receivable</p>
+          <div className="rounded-[1rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 flex flex-col justify-between min-h-[104px]">
+            <p className="text-[11px] font-medium tracking-[0.01em] text-[#6E6E73]">Receivable</p>
             <Amount
               value={todayStats.outstandingTotal}
-              className={`type-metric text-[1.625rem] sm:text-[1.875rem] font-bold mt-1.5 block ${
-                todayStats.outstandingTotal > 0 ? "text-ochre" : "text-sage"
+              className={`text-[1.625rem] sm:text-[1.75rem] font-bold tracking-tight type-metric mt-1 block ${
+                todayStats.outstandingTotal > 0 ? "text-[#C2410C]" : "text-[#1C8742]"
               }`}
             />
-            <p className="type-footnote text-ink-muted mt-1.5 truncate">
+            <p className="type-footnote text-[#6E6E73] mt-2 truncate">
               Pending customer khata
             </p>
-          </AppleCard>
+          </div>
         </section>
 
         {/* Cash / Online / Udhaar Breakdown */}

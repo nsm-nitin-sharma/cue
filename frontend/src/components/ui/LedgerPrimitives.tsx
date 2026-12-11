@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ShieldAlert, X, Check } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ShieldAlert, X, Check, Loader2 } from "lucide-react";
 import { formatINR } from "@/lib/format";
 import {
   APPLE_SPRINGS,
@@ -106,6 +107,8 @@ export interface AppleButtonProps extends React.ButtonHTMLAttributes<HTMLButtonE
   size?: "sm" | "md" | "lg" | "icon";
   /** Adds ~10px invisible hit padding around compact controls without shifting layout */
   hitPadding?: boolean;
+  /** Shows spinner and disables button while an async action is running */
+  loading?: boolean;
 }
 
 const BUTTON_VARIANTS: Record<NonNullable<AppleButtonProps["variant"]>, string> = {
@@ -134,6 +137,8 @@ export const AppleButton = React.forwardRef<HTMLButtonElement, AppleButtonProps>
       variant = "secondary",
       size = "md",
       hitPadding = size === "icon" || size === "sm",
+      loading = false,
+      disabled = false,
       className = "",
       type = "button",
       children,
@@ -145,9 +150,12 @@ export const AppleButton = React.forwardRef<HTMLButtonElement, AppleButtonProps>
       <button
         ref={ref}
         type={type}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
         className={`inline-flex items-center justify-center font-medium leading-none select-none apple-pressable apple-focus-ring disabled:opacity-45 disabled:pointer-events-none ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${hitPadding ? "apple-hit-target" : ""} ${className}`}
         {...props}
       >
+        {loading && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
         {children}
       </button>
     );
@@ -750,14 +758,14 @@ export function AppleSheetModal({
 
   const isDialogSurface = variant === "dialog" || variant === "adaptive";
 
-  return (
+  const modalNode = (
     <div
-      className={`fixed inset-0 z-50 flex ${containerAlign} justify-center p-0 sm:p-4 pb-safe`}
+      className={`fixed inset-0 z-[100] flex ${containerAlign} justify-center p-0 sm:p-4 pb-safe`}
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel}
     >
-      {/* Soft frosted blurred scrim (no-print) */}
+      {/* Soft frosted blurred scrim over ENTIRE viewport including sidebar & header (no-print) */}
       <div
         ref={scrimRef}
         onClick={(e) => {
@@ -766,9 +774,9 @@ export function AppleSheetModal({
         }}
         className="fixed inset-0 no-print"
         style={{
-          backgroundColor: isDialogSurface ? "rgba(15, 23, 42, 0.28)" : "var(--apple-scrim)",
-          backdropFilter: isDialogSurface ? "blur(8px)" : undefined,
-          WebkitBackdropFilter: isDialogSurface ? "blur(8px)" : undefined,
+          backgroundColor: isDialogSurface ? "rgba(215, 218, 224, 0.56)" : "var(--apple-scrim)",
+          backdropFilter: isDialogSurface ? "blur(10px)" : undefined,
+          WebkitBackdropFilter: isDialogSurface ? "blur(10px)" : undefined,
           transition: prefersReducedMotion() ? "opacity 160ms ease" : undefined,
         }}
       />
@@ -777,7 +785,7 @@ export function AppleSheetModal({
       <div
         ref={panelRef}
         {...gestureBind}
-        className={`relative z-10 w-full ${maxWidthClass} bg-paper-elevated border border-black/[0.07] shadow-[0_22px_54px_rgba(29,29,31,0.16),0_4px_14px_rgba(29,29,31,0.06)] overflow-hidden ${radiusClasses}`}
+        className={`relative z-10 w-full ${maxWidthClass} bg-paper-elevated border border-black/[0.06] shadow-[0_24px_60px_rgba(29,29,31,0.16),0_4px_16px_rgba(29,29,31,0.06)] overflow-hidden ${radiusClasses}`}
         style={{
           willChange: "transform, opacity",
           touchAction: variant === "dialog" ? "auto" : "pan-x",
@@ -804,6 +812,11 @@ export function AppleSheetModal({
       </div>
     </div>
   );
+
+  if (typeof document !== "undefined") {
+    return createPortal(modalNode, document.body);
+  }
+  return modalNode;
 }
 
 /* ============================================================================

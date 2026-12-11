@@ -99,28 +99,28 @@ function isTargetHorizontallyScrollable(target: EventTarget | null, deltaX: numb
 function FoxBrandBadge({ className = "w-11 h-11 rounded-[0.875rem]" }: { className?: string }) {
   return (
     <span
-      className={`inline-flex items-center justify-center bg-gradient-to-br from-[#FF6B2C] to-[#F97316] shadow-[0_2px_10px_rgba(249,115,22,0.3)] border border-white/25 overflow-hidden shrink-0 ${className}`}
+      className={`inline-flex items-center justify-center bg-[#FFEAD8] shadow-[0_1px_4px_rgba(249,115,22,0.12)] overflow-hidden shrink-0 ${className}`}
     >
       <svg
         viewBox="0 0 36 36"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className="w-[72%] h-[72%]"
+        className="w-[74%] h-[74%]"
         aria-hidden="true"
       >
-        {/* Crisp white fox face silhouette */}
+        {/* Warm orange fox silhouette */}
         <path
           d="M7.5 8.5L13.2 13.4C14.7 12.8 16.3 12.5 18 12.5C19.7 12.5 21.3 12.8 22.8 13.4L28.5 8.5C29.1 8 30 8.4 30 9.2V17.4C30 23.2 24.6 28 18 28C11.4 28 6 23.2 6 17.4V9.2C6 8.4 6.9 8 7.5 8.5Z"
+          fill="#EC6A2C"
+        />
+        {/* Crisp white chin triangle */}
+        <path
+          d="M14.2 21.2L18 25.4L21.8 21.2H14.2Z"
           fill="white"
         />
-        {/* Left & right eyes */}
-        <circle cx="13.8" cy="18.2" r="1.45" fill="#1D1D1F" />
-        <circle cx="22.2" cy="18.2" r="1.45" fill="#1D1D1F" />
-        {/* Cute nose */}
-        <path
-          d="M16.4 21.8C16.4 21.2 17 20.8 18 20.8C19 20.8 19.6 21.2 19.6 21.8C19.6 22.4 18.6 23.3 18 23.3C17.4 23.3 16.4 22.4 16.4 21.8Z"
-          fill="#1D1D1F"
-        />
+        {/* Eyes */}
+        <circle cx="13.8" cy="17.8" r="1.35" fill="#1D1D1F" />
+        <circle cx="22.2" cy="17.8" r="1.35" fill="#1D1D1F" />
       </svg>
     </span>
   );
@@ -785,9 +785,9 @@ export function AppShell({
 
   return (
     <div className="h-screen overflow-hidden flex flex-col md:flex-row bg-paper text-ink relative">
-      {/* Desktop & Tablet Left Translucent Rail (Unified Apple Silver/White Glass) */}
-      <aside className="hidden md:flex w-[80px] shrink-0 flex-col items-center justify-between pt-3.5 pb-4 apple-material-sidebar border-r z-30">
-        <div className="flex flex-col items-center gap-3 w-full px-2">
+      {/* Desktop & Tablet Left Floating Capsule Rail */}
+      <aside className="hidden md:flex w-[76px] shrink-0 flex-col items-center justify-between my-3 ml-3 py-3 rounded-[28px] bg-white/85 backdrop-blur-xl shadow-[0_4px_24px_rgba(29,29,31,0.06),0_1px_3px_rgba(29,29,31,0.04)] z-30">
+        <div className="flex flex-col items-center gap-3.5 w-full px-2">
           <Link
             href="/"
             onClick={() => {
@@ -802,14 +802,14 @@ export function AppShell({
 
           <nav
             ref={railNavRef}
-            className="relative flex flex-col items-center gap-1 w-full mt-1"
+            className="relative flex flex-col items-center gap-1.5 w-full mt-1"
             aria-label="Primary Navigation"
           >
             {/* Spring-tracked active pill */}
             <div
               ref={railPillRef}
               aria-hidden="true"
-              className="absolute left-0 right-0 top-0 rounded-[0.875rem] bg-vermilion-soft border border-vermilion/25 pointer-events-none opacity-0"
+              className="absolute left-0 right-0 top-0 rounded-[1rem] bg-white shadow-[0_2px_10px_rgba(29,29,31,0.07),0_1px_2px_rgba(29,29,31,0.04)] pointer-events-none opacity-0"
               style={{ willChange: "transform, height" }}
             />
 
@@ -827,21 +827,21 @@ export function AppShell({
                     if (!active) triggerHaptic("selection");
                     prepareTabDirection(idx);
                   }}
-                  className={`relative z-10 w-full min-h-[3.25rem] py-2 px-1 rounded-[0.875rem] flex flex-col items-center justify-center gap-1 apple-pressable apple-focus-ring transition-colors ${
+                  className={`relative z-10 w-full min-h-[3.5rem] py-2 px-1 rounded-[1rem] flex flex-col items-center justify-center gap-1 apple-pressable apple-focus-ring transition-all ${
                     active
-                      ? "text-vermilion font-semibold"
-                      : "text-ink-muted hover:text-ink"
+                      ? "bg-white shadow-[0_2px_10px_rgba(29,29,31,0.07),0_1px_2px_rgba(29,29,31,0.04)] text-[#1D1D1F] font-semibold"
+                      : "text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.03]"
                   }`}
                 >
                   <div className="relative">
-                    <Icon className="w-[18px] h-[18px]" />
+                    <Icon className="w-[19px] h-[19px]" strokeWidth={active ? 2 : 1.75} />
                     {tab.href === "/inventory" && lowStockBadgeCount > 0 && (
-                      <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-crimson text-white text-[9px] font-bold flex items-center justify-center leading-none shadow-xs">
+                      <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center leading-none shadow-xs">
                         {lowStockBadgeCount > 9 ? "9+" : lowStockBadgeCount}
                       </span>
                     )}
                   </div>
-                  <span className="type-caption leading-tight truncate max-w-full">
+                  <span className="text-[11px] leading-tight truncate max-w-full">
                     {tab.label}
                   </span>
                 </Link>
@@ -858,12 +858,12 @@ export function AppShell({
               triggerHaptic("light");
               setRegisterOpen(true);
             }}
-            className="w-full min-h-[3.25rem] py-2 px-1 rounded-[0.875rem] flex flex-col items-center justify-center gap-1 text-ink-muted hover:text-ink hover:bg-paper-elevated/70 apple-pressable apple-focus-ring transition-colors"
+            className="w-full min-h-[3.5rem] py-2 px-1 rounded-[1rem] flex flex-col items-center justify-center gap-1 text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-black/[0.03] apple-pressable apple-focus-ring transition-colors"
             title="Register & System Controls"
             aria-label="Open settings"
           >
-            <Settings className="w-[18px] h-[18px]" />
-            <span className="type-caption leading-tight">Settings</span>
+            <Settings className="w-[19px] h-[19px]" strokeWidth={1.75} />
+            <span className="text-[11px] leading-tight">Settings</span>
           </button>
         </div>
       </aside>
@@ -871,7 +871,7 @@ export function AppShell({
       {/* Main Column Wrapper */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 relative">
         {/* Top Translucent Floating Chrome Header */}
-        <header className="sticky top-0 z-30 min-h-[56px] sm:h-[56px] px-3 py-2 sm:py-0 sm:px-6 apple-material-chrome border-b flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-3 shrink-0">
+        <header className="sticky top-0 z-30 min-h-[58px] sm:h-[60px] px-3 py-2 sm:py-0 sm:px-6 bg-[#F5F5F7]/88 backdrop-blur-xl flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-4 shrink-0">
           {/* Left Cluster: Mobile Fox Badge + Store Account Trigger + Live Badge */}
           <div className="order-1 flex items-center gap-2 sm:gap-3 min-w-0 shrink">
             <Link
@@ -892,46 +892,32 @@ export function AppShell({
                     triggerHaptic("light");
                     setAccountMenuOpen((v) => !v);
                   }}
-                  className="apple-pressable apple-hit-target apple-focus-ring inline-flex items-center gap-1.5 min-h-[2.25rem] px-2 -mx-2 rounded-[0.625rem] type-headline text-ink hover:text-vermilion transition-colors max-w-[140px] sm:max-w-[180px]"
+                  className="apple-pressable apple-hit-target apple-focus-ring inline-flex items-center min-h-[2.25rem] px-2 -mx-2 rounded-[0.625rem] text-[17px] sm:text-[18px] font-semibold tracking-tight text-[#1D1D1F] hover:opacity-75 transition-opacity max-w-[160px] sm:max-w-[200px]"
                   aria-expanded={accountMenuOpen}
                   aria-haspopup="menu"
                 >
                   <span className="truncate">
                     {store.name && store.name !== "My Store" ? store.name : "My Store"}
                   </span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 text-ink-muted shrink-0 transition-transform duration-200 ${
-                      accountMenuOpen ? "rotate-180" : ""
-                    }`}
-                  />
                 </button>
               </div>
             ) : (
-              <span className="type-headline text-ink truncate">
+              <span className="text-[17px] sm:text-[18px] font-semibold tracking-tight text-[#1D1D1F] truncate">
                 {store.name || "Cue"}
               </span>
             )}
-
-            <AppleBadge
-              tone={isLiveBackend || isEvaluatorAi ? "sage" : "ochre"}
-              dot
-              size="sm"
-              className="hidden sm:inline-flex shrink-0"
-            >
-              {isLiveBackend ? "Live" : isEvaluatorAi ? "Live AI" : "Local"}
-            </AppleBadge>
           </div>
 
           <GlobalSearchBar />
 
           {/* Right Cluster: Date Switcher + Sync + Scan + Cash Drawer + Mobile History/Settings */}
           <div className="order-2 sm:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto sm:ml-0">
-            <div className="hidden md:flex items-center p-0.5 rounded-[0.75rem] bg-paper-subtle/90 border border-rule">
+            <div className="hidden md:flex items-center p-0.5 rounded-full bg-[#ECEEF2] border border-black/[0.04]">
               {activeDate !== todayYmd && activeDate !== yesterdayConv?.date && (
                 <button
                   type="button"
                   onClick={() => setHistoryOpen(true)}
-                  className="apple-pressable px-2.5 py-1 rounded-[0.5625rem] type-caption font-semibold apple-material-pill text-ink whitespace-nowrap"
+                  className="apple-pressable px-3 py-1 rounded-full type-caption font-semibold bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06)] text-[#1D1D1F] whitespace-nowrap"
                   title="Selected archive session"
                 >
                   {activeConversation.label}
@@ -944,10 +930,10 @@ export function AppShell({
                     triggerHaptic("selection");
                     setActiveDate(yesterdayConv.date);
                   }}
-                  className={`hidden lg:inline-flex apple-pressable px-2.5 py-1 rounded-[0.5625rem] type-caption transition-colors whitespace-nowrap ${
+                  className={`hidden lg:inline-flex apple-pressable px-3 py-1 rounded-full type-caption transition-colors whitespace-nowrap ${
                     activeDate === yesterdayConv.date
-                      ? "apple-material-pill text-ink font-semibold"
-                      : "text-ink-muted hover:text-ink"
+                      ? "bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06)] text-[#1D1D1F] font-semibold"
+                      : "text-[#6E6E73] hover:text-[#1D1D1F]"
                   }`}
                 >
                   {yesterdayConv.label}
@@ -959,10 +945,10 @@ export function AppShell({
                   triggerHaptic("selection");
                   setActiveDate(todayYmd);
                 }}
-                className={`apple-pressable px-2.5 py-1 rounded-[0.5625rem] type-caption transition-colors whitespace-nowrap ${
+                className={`apple-pressable px-3 py-1 rounded-full type-caption transition-colors whitespace-nowrap ${
                   activeDate === todayYmd
-                    ? "apple-material-pill text-ink font-semibold"
-                    : "text-ink-muted hover:text-ink"
+                    ? "bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06)] text-[#1D1D1F] font-semibold"
+                    : "text-[#6E6E73] hover:text-[#1D1D1F]"
                 }`}
               >
                 Today · {todayShortLabel}
@@ -974,7 +960,7 @@ export function AppShell({
                   triggerHaptic("light");
                   setHistoryOpen(true);
                 }}
-                className="apple-pressable apple-hit-target apple-focus-ring p-1.5 rounded-[0.5625rem] text-ink-muted hover:text-ink transition-colors"
+                className="apple-pressable apple-hit-target apple-focus-ring p-1.5 rounded-full text-[#6E6E73] hover:text-[#1D1D1F] transition-colors"
                 title="Open 30-day session history"
                 aria-label="Open 30-day session history"
               >
@@ -985,48 +971,44 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setRegisterOpen(true)}
-              className="hidden lg:inline-flex apple-pressable apple-focus-ring items-center gap-1.5 px-2.5 py-1.5 rounded-full type-caption font-mono text-ink-secondary hover:text-ink hover:bg-paper-subtle/80 transition-colors whitespace-nowrap"
+              className="hidden lg:inline-flex apple-pressable apple-focus-ring items-center gap-1.5 px-2 py-1.5 rounded-full type-caption font-medium text-[#6E6E73] hover:text-[#1D1D1F] transition-colors whitespace-nowrap"
               title="Sync & Network Controls"
             >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isOffline || offlineQueue.length > 0 ? "bg-ochre" : "bg-sage"
-                }`}
-              />
-              <span>
-                {isOffline ? "Offline" : "Synced"} · {offlineQueue.length} queued
-              </span>
+              {isOffline ? (
+                <>
+                  <span className="w-1.5 h-1.5 rounded-full bg-ochre" />
+                  <span>Offline · {offlineQueue.length} queued</span>
+                </>
+              ) : (
+                <span>{offlineQueue.length} queued</span>
+              )}
             </button>
 
-            <AppleButton
-              variant="secondary"
-              size="sm"
-              hitPadding
+            <button
+              type="button"
               onClick={() => {
                 triggerHaptic("light");
                 setScannerOpen(true);
               }}
               title="POS Barcode & AI Bill Scanner"
-              className="min-h-[2.25rem] rounded-full"
+              className="apple-pressable apple-hit-target apple-focus-ring inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white border border-black/[0.06] shadow-[0_1px_3px_rgba(0,0,0,0.05)] text-[13px] font-medium text-[#1D1D1F] hover:bg-[#FBFBFC] transition-colors"
             >
-              <ScanLine className="w-3.5 h-3.5 text-vermilion" />
+              <ScanLine className="w-3.5 h-3.5 text-[#1D1D1F]" />
               <span className="hidden sm:inline">Scan</span>
-            </AppleButton>
+            </button>
 
-            <AppleButton
-              variant="secondary"
-              size="sm"
-              hitPadding
+            <button
+              type="button"
               onClick={() => {
                 triggerHaptic("light");
                 setShiftModalOpen(true);
               }}
               title="Cash Drawer & Shift Closing"
-              className="min-h-[2.25rem] rounded-full"
+              className="apple-pressable apple-hit-target apple-focus-ring inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white border border-black/[0.06] shadow-[0_1px_3px_rgba(0,0,0,0.05)] text-[13px] font-medium text-[#1D1D1F] hover:bg-[#FBFBFC] transition-colors"
             >
-              <Wallet className="w-3.5 h-3.5 text-sage" />
+              <Wallet className="w-3.5 h-3.5 text-[#1D1D1F]" />
               <span className="hidden sm:inline">Cash Drawer</span>
-            </AppleButton>
+            </button>
 
             <button
               type="button"

@@ -220,65 +220,63 @@ export function SalesView() {
   return (
     <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
       <div className="max-w-[1360px] mx-auto space-y-5">
-        {/* 4 Separate White Stat Boxes */}
+        {/* 4 Separate White Stat Boxes (matching Voice & Inventory) */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="bg-paper-elevated border border-rule rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(29,29,31,0.04)] flex flex-col justify-between min-h-[6.5rem]">
-            <p className="text-[0.75rem] font-medium text-ink-secondary">
+          <div className="rounded-[1rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 flex flex-col justify-between min-h-[104px]">
+            <p className="text-[11px] font-medium tracking-[0.01em] text-[#6E6E73]">
               Sales · {activePeriodLabel}
             </p>
             <Amount
               value={summary.totalBilled}
-              className="text-[1.625rem] sm:text-[1.75rem] leading-tight font-semibold tracking-[-0.025em] text-ink mt-1 block"
+              className="text-[1.625rem] sm:text-[1.75rem] font-bold tracking-tight type-metric text-[#1D1D1F] mt-1 block"
             />
-            <p className="text-[0.75rem] text-ink-muted mt-1.5 truncate">
+            <p className="type-footnote text-[#6E6E73] mt-2 truncate">
               {summary.count} active {summary.count === 1 ? "bill" : "bills"}
             </p>
           </div>
 
-          <div className="bg-paper-elevated border border-rule rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(29,29,31,0.04)] flex flex-col justify-between min-h-[6.5rem]">
-            <p className="text-[0.75rem] font-medium text-ink-secondary">Collected</p>
+          <div className="rounded-[1rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 flex flex-col justify-between min-h-[104px]">
+            <p className="text-[11px] font-medium tracking-[0.01em] text-[#6E6E73]">Collected</p>
             <Amount
               value={summary.revenueCollected}
-              className="text-[1.625rem] sm:text-[1.75rem] leading-tight font-semibold tracking-[-0.025em] text-sage mt-1 block"
+              className="text-[1.625rem] sm:text-[1.75rem] font-bold tracking-tight type-metric text-[#1C8742] mt-1 block"
             />
             <div className="mt-2 space-y-1.5">
-              <div className="h-1.5 w-full rounded-full bg-paper-subtle overflow-hidden flex">
+              <div
+                className={`h-1.5 w-full rounded-full overflow-hidden flex ${
+                  collectedPct < 100 ? "bg-[#D9531E]" : "bg-[#E5E7EB]"
+                }`}
+              >
                 <div
-                  className="h-full bg-sage transition-all"
+                  className="h-full bg-[#1C8742] transition-all"
                   style={{ width: `${collectedPct}%` }}
                 />
-                {collectedPct < 100 && (
-                  <div
-                    className="h-full bg-[#E07A22] transition-all"
-                    style={{ width: `${100 - collectedPct}%` }}
-                  />
-                )}
               </div>
-              <p className="text-[0.75rem] text-ink-muted">{collectedPct}% collected</p>
+              <p className="type-footnote text-[#6E6E73]">{collectedPct}% collected</p>
             </div>
           </div>
 
-          <div className="bg-paper-elevated border border-rule rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(29,29,31,0.04)] flex flex-col justify-between min-h-[6.5rem]">
-            <p className="text-[0.75rem] font-medium text-ink-secondary">Estimated profit</p>
+          <div className="rounded-[1rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 flex flex-col justify-between min-h-[104px]">
+            <p className="text-[11px] font-medium tracking-[0.01em] text-[#6E6E73]">Estimated profit</p>
             <Amount
               value={summary.profit}
-              className="text-[1.625rem] sm:text-[1.75rem] leading-tight font-semibold tracking-[-0.025em] text-sage mt-1 block"
+              className="text-[1.625rem] sm:text-[1.75rem] font-bold tracking-tight type-metric text-[#1C8742] mt-1 block"
             />
-            <p className="text-[0.75rem] text-ink-muted mt-1.5 truncate">
+            <p className="type-footnote text-[#6E6E73] mt-2 truncate">
               Net margin across billed items
             </p>
           </div>
 
-          <div className="bg-paper-elevated border border-rule rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(29,29,31,0.04)] flex flex-col justify-between min-h-[6.5rem]">
-            <p className="text-[0.75rem] font-medium text-ink-secondary">Credit due</p>
+          <div className="rounded-[1rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 flex flex-col justify-between min-h-[104px]">
+            <p className="text-[11px] font-medium tracking-[0.01em] text-[#6E6E73]">Credit due</p>
             <Amount
               value={summary.creditPending}
-              className={`text-[1.625rem] sm:text-[1.75rem] leading-tight font-semibold tracking-[-0.025em] mt-1 block ${
-                summary.creditPending > 0 ? "text-[#B25E09]" : "text-ink"
+              className={`text-[1.625rem] sm:text-[1.75rem] font-bold tracking-tight type-metric mt-1 block ${
+                summary.creditPending > 0 ? "text-[#C2410C]" : "text-[#1D1D1F]"
               }`}
             />
-            <p className="text-[0.75rem] text-ink-muted mt-1.5 truncate">
-              Unpaid balance in period
+            <p className="type-footnote text-[#6E6E73] mt-2 truncate">
+              Unpaid balance in this period
             </p>
           </div>
         </section>
@@ -478,21 +476,21 @@ export function SalesView() {
           })}
         </div>
 
-        {/* Desktop Table (>=1024px) */}
-        <div className="hidden lg:block bg-paper-elevated border border-rule rounded-2xl shadow-[0_1px_2px_rgba(29,29,31,0.04)] overflow-hidden">
+        {/* Desktop Table (>=1024px) matching Page 6 */}
+        <div className="hidden lg:block bg-white rounded-[1rem] shadow-[0_2px_12px_rgba(29,29,31,0.04)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-rule bg-paper-subtle/60 text-[0.6875rem] font-mono uppercase tracking-[0.06em] text-ink-muted">
-                  <th className="py-3 px-4">Customer</th>
+                <tr className="border-b border-black/[0.06] text-[12px] font-medium text-[#6E6E73]">
+                  <th className="py-3 px-5">Customer</th>
                   <th className="py-3 px-4">Items</th>
                   <th className="py-3 px-4">Payment</th>
                   <th className="py-3 px-4 text-right">Total</th>
                   <th className="py-3 px-4 text-right">Profit</th>
-                  <th className="py-3 px-4 text-right">Action</th>
+                  <th className="py-3 px-5 text-right" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-rule">
+              <tbody className="divide-y divide-black/[0.05]">
                 {filteredSales.length === 0 && todayPriorCollections.length === 0 && (
                   <tr>
                     <td colSpan={6} className="py-12 px-4 text-center text-[0.875rem] text-ink-muted">
@@ -554,40 +552,37 @@ export function SalesView() {
                   return (
                     <tr
                       key={s.id}
-                      className={`hover:bg-paper-subtle/40 transition-colors ${
+                      onClick={(e) => openSaleDetail(s, e.currentTarget)}
+                      className={`cursor-pointer hover:bg-[#F9F9FB] transition-colors ${
                         isVoided ? "opacity-55" : ""
                       }`}
                     >
-                      <td className="py-3.5 px-4">
-                        <button
-                          type="button"
-                          onClick={(e) => openSaleDetail(s, e.currentTarget)}
-                          className="text-left apple-pressable apple-focus-ring rounded group"
-                        >
-                          <p className="text-[0.875rem] font-medium text-ink group-hover:text-[#0071E3] transition-colors">
+                      <td className="py-3.5 px-5">
+                        <div className="text-left">
+                          <p className="text-[14px] font-medium text-[#1D1D1F]">
                             {s.customerName}
                             {isVoided && (
-                              <span className="ml-2 text-[0.6875rem] font-normal text-ink-muted">
+                              <span className="ml-2 text-[11px] font-normal text-[#86868B]">
                                 (Reversed)
                               </span>
                             )}
                           </p>
-                          <p className="text-[0.75rem] font-mono text-ink-muted mt-0.5">
+                          <p className="text-[11px] font-mono text-[#86868B] mt-0.5">
                             {formatShortOp(s.operationId)} · {s.transactionDate}
                           </p>
-                        </button>
+                        </div>
                       </td>
 
-                      <td className="py-3.5 px-4 text-[0.8125rem] text-ink-secondary max-w-[22rem]">
+                      <td className="py-3.5 px-4 text-[13px] text-[#6E6E73] max-w-[22rem]">
                         <p className="line-clamp-2">{getItemsSummary(s)}</p>
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[0.75rem] font-medium border ${
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium ${
                             s.paymentStatus === "paid"
-                              ? "bg-sage-soft text-sage border-sage/20"
-                              : "bg-[#FFF4EC] text-[#B25E09] border-[#F0C8A0]"
+                              ? "bg-[#EAF6EC] text-[#1C8742]"
+                              : "bg-[#FFF3E6] text-[#B25E09]"
                           }`}
                         >
                           {getPaymentLabel(s)}
@@ -595,72 +590,74 @@ export function SalesView() {
                       </td>
 
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <Amount value={s.totalAmount} className="text-[0.875rem] font-semibold text-ink" />
+                        <Amount value={s.totalAmount} className="text-[14px] font-semibold text-[#1D1D1F]" />
                       </td>
 
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <Amount
                           value={rowProfit}
-                          className={`text-[0.8125rem] font-medium ${
-                            rowProfit >= 0 ? "text-sage" : "text-crimson"
+                          className={`text-[13px] font-medium ${
+                            rowProfit >= 0 ? "text-[#1C8742]" : "text-crimson"
                           }`}
                         />
                       </td>
 
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <td
+                        className="py-3.5 px-5 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <div className="inline-flex items-center justify-end gap-1.5">
-                          {hasDue && (
+                          {hasDue ? (
                             <button
                               type="button"
                               onClick={() => openSettleModal(s)}
-                              className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[0.75rem] font-medium bg-[#FFF4EC] hover:bg-[#FFE8D6] text-[#B25E09] border border-[#F0C8A0] transition-colors apple-pressable"
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-[12px] font-medium bg-white hover:bg-[#F5F5F7] text-[#1D1D1F] border border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors apple-pressable"
                             >
                               <span>Record payment</span>
                             </button>
-                          )}
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  triggerHaptic("light");
+                                  setPrintableSale(s);
+                                }}
+                                title="Print thermal bill"
+                                aria-label={`Print bill for ${s.customerName}`}
+                                className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-white hover:bg-[#F5F5F7] text-[#6E6E73] hover:text-[#1D1D1F] border border-black/[0.08] transition-colors apple-pressable"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                              </button>
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              triggerHaptic("light");
-                              setPrintableSale(s);
-                            }}
-                            title="Print thermal bill"
-                            aria-label={`Print bill for ${s.customerName}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[0.75rem] font-medium bg-paper-subtle hover:bg-paper-wash text-ink border border-rule transition-colors apple-pressable"
-                          >
-                            <Printer className="w-3 h-3" />
-                            <span>Print</span>
-                          </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  triggerHaptic("light");
+                                  exportSaleBillAsPdf(s, { name: store.name, city: store.city });
+                                }}
+                                title="Export PDF bill"
+                                aria-label={`Export PDF for ${s.customerName}`}
+                                className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-white hover:bg-[#F5F5F7] text-[#6E6E73] hover:text-[#1D1D1F] border border-black/[0.08] transition-colors apple-pressable"
+                              >
+                                <FileDown className="w-3.5 h-3.5" />
+                              </button>
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              triggerHaptic("light");
-                              exportSaleBillAsPdf(s, { name: store.name, city: store.city });
-                            }}
-                            title="Export PDF bill"
-                            aria-label={`Export PDF for ${s.customerName}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[0.75rem] font-medium bg-paper-subtle hover:bg-paper-wash text-ink border border-rule transition-colors apple-pressable"
-                          >
-                            <FileDown className="w-3 h-3" />
-                            <span>PDF</span>
-                          </button>
-
-                          {!isVoided && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                triggerHaptic("warning");
-                                undoReceipt(s.operationId);
-                              }}
-                              title="Reverse bill"
-                              aria-label={`Reverse bill for ${s.customerName}`}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[0.75rem] font-medium bg-paper-subtle hover:bg-crimson-soft text-ink-muted hover:text-crimson border border-rule transition-colors apple-pressable"
-                            >
-                              <RotateCcw className="w-3 h-3" />
-                              <span>Reverse</span>
-                            </button>
+                              {!isVoided && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    triggerHaptic("warning");
+                                    undoReceipt(s.operationId);
+                                  }}
+                                  title="Reverse bill"
+                                  aria-label={`Reverse bill for ${s.customerName}`}
+                                  className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-white hover:bg-crimson-soft text-[#6E6E73] hover:text-crimson border border-black/[0.08] transition-colors apple-pressable"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       </td>
@@ -670,6 +667,11 @@ export function SalesView() {
               </tbody>
             </table>
           </div>
+          {filteredSales.length > 0 && (
+            <div className="px-5 py-3 border-t border-black/[0.05] text-[12px] text-[#86868B]">
+              {filteredSales.length} {filteredSales.length === 1 ? "bill" : "bills"}. Tap a bill to open its receipt. A reversed bill stays in the ledger.
+            </div>
+          )}
         </div>
 
         {/* Centered Blurred Sales Receipt Modal (Page 7) */}
@@ -782,36 +784,19 @@ export function SalesView() {
                 </p>
               </div>
 
-              {/* Modal Actions (no Partial refund) */}
-              <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  {selectedSale.status !== "voided" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic("warning");
-                        undoReceipt(selectedSale.operationId);
-                        closeSaleDetail();
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[0.8125rem] font-medium text-crimson hover:bg-crimson-soft transition-colors apple-pressable"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Reverse full bill</span>
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {selectedSale.status !== "voided" && selectedDue > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => openSettleModal(selectedSale)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.8125rem] font-medium bg-[#FFF4EC] hover:bg-[#FFE8D6] text-[#B25E09] border border-[#F0C8A0] transition-colors apple-pressable"
-                    >
-                      <IndianRupee className="w-3.5 h-3.5" />
-                      <span>Record payment</span>
-                    </button>
-                  )}
+              {/* Modal Actions (Page 7 layout) */}
+              <div className="pt-1 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic("light");
+                      setPrintableSale(selectedSale);
+                    }}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full text-[13px] font-medium bg-[#1D1D1F] hover:bg-[#1D1D1F]/90 text-white shadow-sm transition-colors apple-pressable"
+                  >
+                    <span>Print bill</span>
+                  </button>
 
                   <button
                     type="button"
@@ -819,24 +804,38 @@ export function SalesView() {
                       triggerHaptic("light");
                       exportSaleBillAsPdf(selectedSale, { name: store.name, city: store.city });
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.8125rem] font-medium bg-paper-subtle hover:bg-paper-wash text-ink border border-rule transition-colors apple-pressable"
+                    className="inline-flex items-center justify-center h-10 px-4 rounded-full text-[13px] font-medium bg-white hover:bg-[#F5F5F7] text-[#1D1D1F] border border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors apple-pressable"
                   >
-                    <FileDown className="w-3.5 h-3.5" />
                     <span>PDF</span>
                   </button>
+                </div>
 
+                {selectedSale.status !== "voided" && selectedDue > 0 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      triggerHaptic("light");
-                      setPrintableSale(selectedSale);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[0.8125rem] font-medium bg-[#1D1D1F] hover:bg-[#1D1D1F]/90 text-white shadow-sm transition-colors apple-pressable"
+                    onClick={() => openSettleModal(selectedSale)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full text-[13px] font-medium bg-white hover:bg-[#F5F5F7] text-[#1D1D1F] border border-black/[0.08] transition-colors apple-pressable"
                   >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>Print bill</span>
+                    <IndianRupee className="w-3.5 h-3.5" />
+                    <span>Record payment</span>
                   </button>
-                </div>
+                )}
+
+                {selectedSale.status !== "voided" && (
+                  <div className="text-center pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic("warning");
+                        undoReceipt(selectedSale.operationId);
+                        closeSaleDetail();
+                      }}
+                      className="text-[12px] font-medium text-[#C9342D] hover:opacity-80 transition-opacity apple-pressable"
+                    >
+                      Reverse full bill
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -920,17 +919,24 @@ export function SalesView() {
                 />
               </div>
 
-              <div className="pt-2 border-t border-rule flex items-center justify-end gap-2">
-                <AppleButton variant="secondary" size="md" onClick={closeSettleModal}>
-                  Cancel
-                </AppleButton>
+              <div className="pt-2 border-t border-black/[0.06] flex items-center justify-end gap-2">
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={closeSettleModal}
                   disabled={settleBusy}
-                  className="inline-flex items-center justify-center rounded-full bg-[#1D1D1F] hover:bg-[#1D1D1F]/90 text-white px-5 py-2 text-[0.8125rem] font-medium shadow-sm disabled:opacity-50"
+                  className="inline-flex items-center justify-center h-10 px-5 rounded-full bg-[#EFEFF4] hover:bg-[#E5E5EA] text-[#1D1D1F] text-[13px] font-medium transition-colors apple-pressable disabled:opacity-45"
+                >
+                  Cancel
+                </button>
+                <AppleButton
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  loading={settleBusy}
+                  className="h-10 rounded-full bg-[#1D1D1F] hover:bg-[#1D1D1F]/90 text-white px-5 text-[13px]"
                 >
                   {settleBusy ? "Recording…" : "Record payment"}
-                </button>
+                </AppleButton>
               </div>
             </form>
           )}

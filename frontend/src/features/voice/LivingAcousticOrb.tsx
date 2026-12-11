@@ -716,28 +716,14 @@ export function LivingAcousticOrb({
         </form>
       )}
 
-      {/* Living 96px Cue Mascot Voice Core with Soft Warm Orange/Amber Outer Glow Rings */}
+      {/* Living 96px Cue Mascot Voice Core */}
       <div className="relative z-10 flex items-center justify-center my-1">
         <div className="relative flex items-center justify-center">
-          {/* Soft warm orange/amber outer glow rings */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -inset-3 rounded-full bg-[radial-gradient(circle,rgba(249,115,22,0.18)_0%,rgba(245,158,11,0.08)_55%,transparent_75%)] blur-[4px]"
-          />
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute -inset-1.5 rounded-full border transition-all duration-300 ${
-              isRecording
-                ? "border-[#F97316]/45 shadow-[0_0_24px_rgba(249,115,22,0.38)]"
-                : "border-[#F97316]/20 shadow-[0_0_18px_rgba(249,115,22,0.18)]"
-            }`}
-          />
-
           {/* Dynamic audio ripple while actively listening */}
           {isRecording && !reducedMotion && (
             <span
               aria-hidden="true"
-              className="absolute w-[112px] h-[112px] rounded-full border border-[#F97316]/35 pointer-events-none transition-transform duration-75"
+              className="absolute w-[112px] h-[112px] rounded-full border border-[#1D1D1F]/25 pointer-events-none transition-transform duration-75"
               style={{ transform: `scale(${ring1Scale})`, opacity: 0.25 + audioEnergy * 0.55 }}
             />
           )}
@@ -756,12 +742,12 @@ export function LivingAcousticOrb({
             }
             className={`group relative ${
               USE_LARGE_JIGGLY_ORB ? "w-24 h-24" : "w-[76px] h-[76px]"
-            } rounded-full flex flex-col items-center justify-center overflow-hidden shadow-[0_10px_28px_rgba(29,29,31,0.22),0_0_0_4px_rgba(249,115,22,0.10)] border bg-[#141210] text-white orb-spring-transition apple-pressable apple-focus-ring motion-reduce:transition-none ${
+            } rounded-full flex flex-col items-center justify-center overflow-hidden shadow-[0_12px_30px_rgba(29,29,31,0.22),0_2px_8px_rgba(29,29,31,0.12)] border bg-[#111112] text-white orb-spring-transition apple-pressable apple-focus-ring motion-reduce:transition-none ${
               isProcessing
                 ? "border-[#334155] cursor-not-allowed scale-95 motion-reduce:scale-100"
                 : isRecording
-                  ? "border-[#F97316]/80 scale-105 motion-reduce:scale-100"
-                  : "border-[#3B2616] hover:border-[#F97316]/50 hover:scale-105 motion-reduce:hover:scale-100"
+                  ? "border-[#0071E3] scale-105 motion-reduce:scale-100"
+                  : "border-black/20 hover:scale-105 motion-reduce:hover:scale-100"
             }`}
           >
             {/* Subtle top mic glyph when Cue is idling & peeking from below */}

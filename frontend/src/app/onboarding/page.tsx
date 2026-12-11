@@ -77,7 +77,6 @@ export default function OnboardingPage() {
   const [storeName, setStoreName] = useState(store.name === "My Store" ? "" : store.name);
   const [ownerName, setOwnerName] = useState(authUser?.name || store.ownerName || "");
   const [city, setCity] = useState(store.city || "");
-  const [seedSampleCatalog, setSeedSampleCatalog] = useState(false);
   const [activating, setActivating] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -163,7 +162,7 @@ export default function OnboardingPage() {
             name: storeName.trim(),
             city: city.trim(),
             plan_code: selectedTier,
-            seed_sample_catalog: seedSampleCatalog,
+            seed_sample_catalog: false,
           });
           await refreshWorkspace();
         }
@@ -318,28 +317,12 @@ export default function OnboardingPage() {
               />
             </div>
 
-            <label className="mt-4 flex items-center gap-2.5 type-subheadline text-ink-secondary cursor-pointer select-none apple-hit-target">
-              <input
-                type="checkbox"
-                checked={seedSampleCatalog}
-                onChange={(e) => {
-                  triggerHaptic("selection");
-                  setSeedSampleCatalog(e.target.checked);
-                }}
-                className="w-4 h-4 rounded border-rule-strong text-vermilion focus:ring-vermilion"
-              />
-              <span>
-                Load sample kirana catalog (Pepsi, Maggi, Tata Salt) for testing — leave unchecked for an empty store
-              </span>
-            </label>
-
             <div className="mt-6 pt-5 border-t border-rule flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 type-footnote text-ink-muted">
                 <span>Selected tier:</span>
                 <AppleBadge tone="vermilion" dot size="sm" className="font-mono uppercase">
                   {selectedTier}
                 </AppleBadge>
-                <span className="hidden sm:inline">· Ready for immediate store testing</span>
               </div>
               <AppleButton
                 type="submit"

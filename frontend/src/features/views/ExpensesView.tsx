@@ -158,71 +158,55 @@ export function ExpensesView() {
         {/* 4 Separate White Stat Boxes */}
         <section
           aria-label="Expense summary"
-          className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-3"
         >
-          <AppleCard
-            variant="elevated"
-            padding="md"
-            className="bg-paper-elevated flex flex-col justify-between min-h-[108px]"
-          >
-            <p className="text-[0.8125rem] font-medium text-ink-secondary">
+          <div className="rounded-[1rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 flex flex-col justify-between min-h-[104px]">
+            <p className="text-[11px] font-medium tracking-[0.01em] text-[#6E6E73]">
               Total outflow · {activeFilterLabel}
             </p>
             <Amount
               value={periodTotal}
-              className={`type-metric text-[1.625rem] sm:text-[1.875rem] font-bold mt-1.5 block ${
-                periodTotal > 0 ? "text-ochre" : "text-ink"
+              className={`text-[1.625rem] sm:text-[1.75rem] font-bold tracking-tight type-metric mt-1 block ${
+                periodTotal > 0 ? "text-[#C2410C]" : "text-[#1D1D1F]"
               }`}
             />
-            <p className="type-footnote text-ink-muted mt-1.5 truncate">
+            <p className="type-footnote text-[#6E6E73] mt-2 truncate">
               {filteredExpenses.length}{" "}
               {filteredExpenses.length === 1 ? "expense entry" : "expense entries"}
             </p>
-          </AppleCard>
+          </div>
 
-          <AppleCard
-            variant="elevated"
-            padding="md"
-            className="bg-paper-elevated flex flex-col justify-between min-h-[108px]"
-          >
-            <p className="text-[0.8125rem] font-medium text-ink-secondary">Cash spend</p>
+          <div className="rounded-[1rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 flex flex-col justify-between min-h-[104px]">
+            <p className="text-[11px] font-medium tracking-[0.01em] text-[#6E6E73]">Cash spend</p>
             <Amount
               value={cashOutflow}
-              className="type-metric text-[1.625rem] sm:text-[1.875rem] font-bold text-ink mt-1.5 block"
+              className="text-[1.625rem] sm:text-[1.75rem] font-bold tracking-tight type-metric text-[#1D1D1F] mt-1 block"
             />
-            <p className="type-footnote text-ink-muted mt-1.5 truncate">
+            <p className="type-footnote text-[#6E6E73] mt-2 truncate">
               Paid from shop cash drawer
             </p>
-          </AppleCard>
+          </div>
 
-          <AppleCard
-            variant="elevated"
-            padding="md"
-            className="bg-paper-elevated flex flex-col justify-between min-h-[108px]"
-          >
-            <p className="text-[0.8125rem] font-medium text-ink-secondary">Online / Bank</p>
+          <div className="rounded-[1rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 flex flex-col justify-between min-h-[104px]">
+            <p className="text-[11px] font-medium tracking-[0.01em] text-[#6E6E73]">Online / Bank</p>
             <Amount
               value={digitalOutflow}
-              className="type-metric text-[1.625rem] sm:text-[1.875rem] font-bold text-[#0071E3] mt-1.5 block"
+              className="text-[1.625rem] sm:text-[1.75rem] font-bold tracking-tight type-metric text-[#0071E3] mt-1 block"
             />
-            <p className="type-footnote text-ink-muted mt-1.5 truncate">
+            <p className="type-footnote text-[#6E6E73] mt-2 truncate">
               UPI &amp; bank transfers
             </p>
-          </AppleCard>
+          </div>
 
-          <AppleCard
-            variant="elevated"
-            padding="md"
-            className="bg-paper-elevated flex flex-col justify-between min-h-[108px]"
-          >
-            <p className="text-[0.8125rem] font-medium text-ink-secondary">Active entries</p>
-            <p className="type-metric text-[1.625rem] sm:text-[1.875rem] font-bold text-sage mt-1.5">
+          <div className="rounded-[1rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] p-4 flex flex-col justify-between min-h-[104px]">
+            <p className="text-[11px] font-medium tracking-[0.01em] text-[#6E6E73]">Active entries</p>
+            <p className="text-[1.625rem] sm:text-[1.75rem] font-bold tracking-tight type-metric text-[#1C8742] mt-1">
               {filteredExpenses.length}
             </p>
-            <p className="type-footnote text-ink-muted mt-1.5 truncate">
+            <p className="type-footnote text-[#6E6E73] mt-2 truncate">
               Audited shop expenses
             </p>
-          </AppleCard>
+          </div>
         </section>
 
         {/* Empty State */}
@@ -283,44 +267,40 @@ export function ExpensesView() {
 
         {/* Desktop Table (>=1024px) */}
         {filteredExpenses.length > 0 && (
-          <AppleCard
-            variant="elevated"
-            padding="none"
-            className="hidden lg:block bg-paper-elevated overflow-hidden"
-          >
+          <div className="hidden lg:block rounded-[1rem] bg-white shadow-[0_2px_12px_rgba(29,29,31,0.04)] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-rule text-[0.75rem] font-medium text-ink-muted">
-                    <th className="py-3.5 px-5 font-medium">Date</th>
-                    <th className="py-3.5 px-4 font-medium">Category</th>
-                    <th className="py-3.5 px-4 font-medium">Description</th>
-                    <th className="py-3.5 px-4 font-medium">Method</th>
-                    <th className="py-3.5 px-4 font-medium text-right">Amount</th>
-                    <th className="py-3.5 px-5 font-medium text-right">Action</th>
+                  <tr className="border-b border-black/[0.06] text-[12px] font-medium text-[#6E6E73]">
+                    <th className="py-3 px-5 font-medium">Date</th>
+                    <th className="py-3 px-4 font-medium">Category</th>
+                    <th className="py-3 px-4 font-medium">Description</th>
+                    <th className="py-3 px-4 font-medium">Method</th>
+                    <th className="py-3 px-4 font-medium text-right">Amount</th>
+                    <th className="py-3 px-5 font-medium text-right" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-rule">
+                <tbody className="divide-y divide-black/[0.05]">
                   {filteredExpenses.map((ex) => (
-                    <tr key={ex.id} className="hover:bg-paper-subtle/30 transition-colors align-middle">
-                      <td className="py-4 px-5 font-mono type-subheadline text-ink-secondary">
+                    <tr key={ex.id} className="hover:bg-[#F9F9FB] transition-colors align-middle">
+                      <td className="py-3.5 px-5 font-mono text-[13px] text-[#6E6E73]">
                         {ex.transactionDate}
                       </td>
-                      <td className="py-4 px-4 type-headline text-ink">{ex.category}</td>
-                      <td className="py-4 px-4 type-subheadline text-ink-secondary">
+                      <td className="py-3.5 px-4 text-[14px] font-medium text-[#1D1D1F]">{ex.category}</td>
+                      <td className="py-3.5 px-4 text-[13px] text-[#6E6E73]">
                         {ex.description}
                       </td>
-                      <td className="py-4 px-4">
+                      <td className="py-3.5 px-4">
                         <StatusPill tone="neutral">{formatPaymentMethod(ex.paymentMethod)}</StatusPill>
                       </td>
-                      <td className="py-4 px-4 text-right">
-                        <Amount value={ex.amount} className="type-metric font-semibold text-ochre" />
+                      <td className="py-3.5 px-4 text-right">
+                        <Amount value={ex.amount} className="type-metric text-[14px] font-semibold text-[#C2410C]" />
                       </td>
-                      <td className="py-4 px-5 text-right">
+                      <td className="py-3.5 px-5 text-right">
                         <button
                           type="button"
                           onClick={() => openEdit(ex)}
-                          className="apple-pressable apple-focus-ring inline-flex items-center justify-center px-3.5 py-1.5 rounded-full text-[0.8125rem] font-medium bg-paper-subtle/80 text-ink hover:bg-paper-wash transition-colors"
+                          className="apple-pressable apple-focus-ring inline-flex items-center justify-center px-3.5 py-1.5 rounded-full text-[12px] font-medium bg-white border border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.04)] text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
                         >
                           Edit
                         </button>
@@ -330,7 +310,7 @@ export function ExpensesView() {
                 </tbody>
               </table>
             </div>
-          </AppleCard>
+          </div>
         )}
 
         {/* Centered Blurred Add / Edit Expense Modal */}
@@ -341,40 +321,34 @@ export function ExpensesView() {
           maxWidthClass="max-w-md"
           ariaLabel={editingId ? "Edit expense" : "Add expense"}
         >
-          <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          <form onSubmit={handleSubmit} className="bg-white p-6 space-y-5 rounded-[inherit]">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="type-title-2 text-ink">
+                <p className="text-[12px] font-medium text-[#6E6E73]">Expense</p>
+                <h2 className="text-[22px] font-bold tracking-[-0.025em] text-[#1D1D1F] mt-0.5">
                   {editingId ? "Edit expense" : "Add expense"}
                 </h2>
-                <p className="text-[0.8125rem] text-ink-secondary mt-0.5">
-                  {editingId ? "Update shop outflow entry" : "Record a new shop outflow"}
-                </p>
               </div>
-              <AppleButton
-                variant="ghost"
-                size="icon"
-                hitPadding
+              <button
+                type="button"
                 onClick={closeModal}
                 aria-label="Close expense form"
+                className="w-8 h-8 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#6E6E73] hover:text-[#1D1D1F] inline-flex items-center justify-center transition-colors apple-pressable apple-focus-ring shrink-0"
               >
                 <X className="w-4 h-4" />
-              </AppleButton>
+              </button>
             </div>
 
-            <div className="space-y-3.5">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="expense-category"
-                  className="block text-[0.75rem] font-medium text-ink-secondary"
-                >
+            <div className="bg-[#F6F6F8] rounded-2xl divide-y divide-black/[0.06]">
+              <div className="flex items-center px-4 min-h-[46px] gap-3">
+                <label htmlFor="expense-category" className="w-24 shrink-0 text-[13px] text-[#6E6E73]">
                   Category
                 </label>
                 <select
                   id="expense-category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full min-h-[2.5rem] px-3 rounded-[0.75rem] bg-paper-elevated/90 border border-rule-strong text-[0.9375rem] text-ink focus:outline-none focus:border-[#0071E3] focus:ring-2 focus:ring-vermilion-ring"
+                  className="flex-1 min-w-0 bg-transparent text-[14px] text-[#1D1D1F] focus:outline-none py-2 cursor-pointer"
                 >
                   {EXPENSE_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
@@ -384,37 +358,49 @@ export function ExpensesView() {
                 </select>
               </div>
 
-              <AppleInput
-                label="Description"
-                type="text"
-                required
-                autoFocus
-                placeholder="e.g. Electricity bill, Tempo freight"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
+              <div className="flex items-center px-4 min-h-[46px] gap-3">
+                <label htmlFor="expense-desc" className="w-24 shrink-0 text-[13px] text-[#6E6E73]">
+                  Description
+                </label>
+                <input
+                  id="expense-desc"
+                  type="text"
+                  required
+                  autoFocus
+                  placeholder="Electricity bill, Tempo freight"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="flex-1 min-w-0 bg-transparent text-[14px] text-[#1D1D1F] placeholder:text-[#8E8E93] focus:outline-none py-2"
+                />
+              </div>
 
-              <AppleInput
-                label="Amount (₹)"
-                type="number"
-                required
-                min={1}
-                step="any"
-                placeholder="0"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="font-mono type-metric"
-              />
+              <div className="flex items-center px-4 min-h-[48px] gap-3">
+                <label htmlFor="expense-amt" className="w-24 shrink-0 text-[13px] text-[#6E6E73]">
+                  Amount
+                </label>
+                <div className="flex items-center gap-1 flex-1 min-w-0">
+                  <span className="text-[16px] font-bold text-[#1D1D1F]">₹</span>
+                  <input
+                    id="expense-amt"
+                    type="number"
+                    required
+                    min={1}
+                    step="any"
+                    placeholder="0"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    className="w-full bg-transparent text-[16px] font-bold font-mono tabular-nums text-[#1D1D1F] placeholder:text-[#8E8E93] focus:outline-none py-1.5"
+                  />
+                </div>
+              </div>
 
-              <div className="space-y-1.5">
-                <span className="block text-[0.75rem] font-medium text-ink-secondary">
-                  Paid by
-                </span>
+              <div className="flex items-center px-4 min-h-[48px] gap-3">
+                <span className="w-24 shrink-0 text-[13px] text-[#6E6E73]">Paid by</span>
                 <AppleSegmentedControl
                   ariaLabel="Expense payment method"
+                  size="sm"
                   value={method}
                   onChange={setMethod}
-                  className="w-full justify-between"
                   options={[
                     { value: "cash", label: "Cash" },
                     { value: "upi", label: "Online" },
@@ -424,15 +410,18 @@ export function ExpensesView() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-1">
-              <AppleButton variant="secondary" size="md" onClick={closeModal}>
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={closeModal}
+                className="apple-pressable apple-focus-ring inline-flex items-center justify-center h-10 px-5 rounded-full text-[13px] font-medium bg-[#EFEFF4] hover:bg-[#E5E5EA] text-[#1D1D1F] transition-colors"
+              >
                 Cancel
-              </AppleButton>
+              </button>
               <button
                 type="submit"
-                className="apple-pressable apple-focus-ring inline-flex items-center justify-center gap-1.5 min-h-[40px] px-5 py-2 rounded-full text-[0.875rem] font-medium bg-[#1D1D1F] text-white hover:bg-[#1D1D1F]/90 transition-colors"
+                className="flex-1 apple-pressable apple-focus-ring inline-flex items-center justify-center h-10 px-5 rounded-full text-[13px] font-medium bg-[#1D1D1F] text-white hover:bg-[#1D1D1F]/90 transition-colors"
               >
-                <Check className="w-4 h-4" />
                 {editingId ? "Save changes" : "Save expense"}
               </button>
             </div>

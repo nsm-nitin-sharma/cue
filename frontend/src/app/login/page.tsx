@@ -3,25 +3,22 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Mail, Lock, Sparkles, ArrowRight, Loader2 } from "lucide-react";
+import { Mail, Lock, ArrowRight, Loader2 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { fetchWorkspaceBootstrap, loginAsEvaluatorRemote } from "@/lib/api";
+import { fetchWorkspaceBootstrap } from "@/lib/api";
 import { triggerHaptic } from "@/lib/applePhysics";
 import { CueLogo } from "@/components/ui/CueLogo";
 import {
-  AppleBadge,
   AppleButton,
   AppleCard,
   AppleInput,
   AppleSegmentedControl,
 } from "@/components/ui/LedgerPrimitives";
-import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginPage() {
   const router = useRouter();
-  const { enableDemoPreview } = useCueWorkspace();
   const [checkingSession, setCheckingSession] = useState(true);
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -183,32 +180,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleEvaluatorLogin = async () => {
-    triggerHaptic("light");
-    setMessage(null);
-    setLoading(true);
-    try {
-      if (supabase && isSupabaseConfigured) {
-        const session = await loginAsEvaluatorRemote();
-        const { error } = await supabase.auth.setSession({
-          access_token: session.access_token,
-          refresh_token: session.refresh_token,
-        });
-        if (error) throw error;
-        triggerHaptic("success");
-        router.replace("/");
-        return;
-      }
-    } catch {
-      // Fall back to local demo preview when offline or backend/Supabase is unconfigured
-    } finally {
-      setLoading(false);
-    }
-    triggerHaptic("success");
-    enableDemoPreview();
-    router.replace("/");
-  };
-
   if (checkingSession) {
     return (
       <div className="min-h-[100dvh] bg-paper flex flex-col items-center justify-center gap-3 px-4">
@@ -237,19 +208,14 @@ export default function LoginPage() {
       <main className="max-w-[27rem] w-full mx-auto my-6 sm:my-10">
         <AppleCard variant="elevated" padding="lg" className="rounded-[1.375rem]">
           <div className="space-y-2 mb-5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="type-caption uppercase tracking-[0.08em] text-vermilion">
-                Store Owner Access
-              </p>
-              <AppleBadge tone="sage" dot size="sm">
-                Encrypted
-              </AppleBadge>
-            </div>
+            <p className="type-caption uppercase tracking-[0.08em] text-vermilion">
+              Store Owner Access
+            </p>
             <h1 className="type-large-title text-ink">
-              {mode === "signin" ? "Sign in to your khata" : "Create your store"}
+              {mode === "signin" ? "Sign in to Cue" : "Create your store"}
             </h1>
             <p className="type-body text-ink-secondary">
-              Private store ledger with instant cloud sync. Start free with zero card required.
+              Start free with zero card required.
             </p>
           </div>
 
@@ -269,19 +235,6 @@ export default function LoginPage() {
               ]}
             />
           </div>
-
-          {/* One-Click Evaluator Login */}
-          <AppleButton
-            variant="tinted"
-            size="lg"
-            onClick={handleEvaluatorLogin}
-            disabled={loading}
-            className="w-full mb-2.5"
-          >
-            <Sparkles className="w-4 h-4 shrink-0" />
-            <span>One-Click Evaluator Login</span>
-            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-          </AppleButton>
 
           {/* Google OAuth Button */}
           <AppleButton
@@ -414,11 +367,6 @@ export default function LoginPage() {
           </div>
         </AppleCard>
       </main>
-
-      <footer className="max-w-5xl w-full mx-auto flex items-center justify-center gap-2 type-footnote text-ink-muted">
-        <ShieldCheck className="w-3.5 h-3.5 text-sage shrink-0" />
-        <span>Isolated multi-tenant ledger · Row Level Security enabled</span>
-      </footer>
     </div>
   );
 }

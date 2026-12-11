@@ -344,8 +344,8 @@ export function GlobalSearchBar() {
             <X className="w-3.5 h-3.5" />
           </button>
         ) : (
-          <kbd className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-paper-elevated/85 border border-rule text-[11px] leading-none font-mono text-ink-muted shrink-0">
-            /
+          <kbd className="hidden md:inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-paper-elevated/90 border border-rule text-[11px] leading-none font-mono text-ink-muted shrink-0">
+            ctr+k
           </kbd>
         )}
       </div>
