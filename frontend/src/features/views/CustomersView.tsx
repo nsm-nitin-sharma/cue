@@ -260,9 +260,9 @@ export function CustomersView() {
           </AppleCard>
         )}
 
-        {/* Mobile Cards (<768px) */}
+        {/* Mobile & Tablet Cards (<1024px) */}
         {visibleCustomers.length > 0 && (
-          <div className="grid grid-cols-1 gap-3.5 md:hidden">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 lg:hidden">
             {visibleCustomers.map((c) => {
               const customerCreditSales = getCustomerCreditSales(c.id);
               return (
@@ -381,9 +381,9 @@ export function CustomersView() {
           </div>
         )}
 
-        {/* Tablet & Desktop Table (>=768px) */}
+        {/* Desktop Table (>=1024px) */}
         {visibleCustomers.length > 0 && (
-          <AppleCard variant="elevated" padding="none" className="hidden md:block overflow-hidden">
+          <AppleCard variant="elevated" padding="none" className="hidden lg:block overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>

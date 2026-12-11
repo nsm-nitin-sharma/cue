@@ -210,10 +210,10 @@ export function SalesView() {
           </div>
         </div>
 
-        {/* Mobile Card Layout (<768px) */}
-        <div className="md:hidden space-y-2.5">
+        {/* Mobile & Tablet Card Layout (<1024px) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
           {filteredSales.length === 0 && todayPriorCollections.length === 0 && (
-            <AppleCard variant="elevated" padding="lg" className="text-center type-subheadline text-ink-muted">
+            <AppleCard variant="elevated" padding="lg" className="md:col-span-2 text-center type-subheadline text-ink-muted">
               No sales recorded for this period yet.
             </AppleCard>
           )}
@@ -357,8 +357,8 @@ export function SalesView() {
           })}
         </div>
 
-        {/* Desktop & Tablet Table (>=768px) */}
-        <AppleCard variant="elevated" padding="none" className="hidden md:block overflow-hidden">
+        {/* Desktop Table (>=1024px) */}
+        <AppleCard variant="elevated" padding="none" className="hidden lg:block overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
