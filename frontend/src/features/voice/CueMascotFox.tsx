@@ -2,6 +2,7 @@
 
 import React, { useId } from "react";
 import type { CueMascotProps } from "@/features/voice/CueMascot";
+import { prefersReducedMotion } from "@/lib/applePhysics";
 
 /**
  * Option 2 ("fox"): "Kiko" — Warm Tangerine-Cream Chibi Shopkeeper Fox/Cat
@@ -14,6 +15,8 @@ export function CueMascotFox({ mood, lookX = 0, audioEnergy = 0 }: CueMascotProp
   const furId = `${uid}-fur`;
   const creamId = `${uid}-cream`;
   const clampedX = Math.max(-1, Math.min(1, lookX));
+  const reduced = prefersReducedMotion();
+  const safeEnergy = reduced ? 0 : audioEnergy;
 
   // Fox Choreography: sneaky prowl idle, low crouch slide on typing, keen angled listening, swishing tail think
   const stageTransform =
@@ -22,7 +25,7 @@ export function CueMascotFox({ mood, lookX = 0, audioEnergy = 0 }: CueMascotProp
       : mood === "typing"
         ? `translate(${(clampedX * 5.2).toFixed(2)}px, 19px) scale(0.97)`
         : mood === "listening"
-          ? `translate(0px, 5px) scale(${(1 + audioEnergy * 0.05).toFixed(3)})`
+          ? `translate(0px, 5px) scale(${(1 + safeEnergy * 0.05).toFixed(3)})`
           : "translate(-2px, 8px) scale(0.97)";
 
   // Alert fox angles head keenly when listening, stays sleek & focused along crouch when typing

@@ -2,6 +2,7 @@
 
 import React, { useId } from "react";
 import type { CueMascotProps } from "@/features/voice/CueMascot";
+import { prefersReducedMotion } from "@/lib/applePhysics";
 
 /**
  * Option 3 ("owl"): "Ollie" — Emerald-Teal Feathered Shopkeeper Owl
@@ -15,6 +16,8 @@ export function CueMascotOwl({ mood, lookX = 0, audioEnergy = 0 }: CueMascotProp
   const wingId = `${uid}-wing`;
   const faceId = `${uid}-face`;
   const clampedX = Math.max(-1, Math.min(1, lookX));
+  const reduced = prefersReducedMotion();
+  const safeEnergy = reduced ? 0 : audioEnergy;
 
   // Owl Choreography: calm perched micro-swivel in idle, level neck-glide in typing, hovering wing-cup in listening
   const stageTransform =
@@ -23,7 +26,7 @@ export function CueMascotOwl({ mood, lookX = 0, audioEnergy = 0 }: CueMascotProp
       : mood === "typing"
         ? `translate(${(clampedX * 2.5).toFixed(2)}px, 16px) scale(0.98)`
         : mood === "listening"
-          ? `translate(0px, 5px) scale(${(1 + audioEnergy * 0.045).toFixed(3)})`
+          ? `translate(0px, 5px) scale(${(1 + safeEnergy * 0.045).toFixed(3)})`
           : "translate(-2px, 8px) scale(0.97)";
 
   // Owls keep head level while swiveling glasses horizontally toward text caret!

@@ -2,6 +2,7 @@
 
 import React, { useId } from "react";
 import type { CueMascotProps } from "@/features/voice/CueMascot";
+import { prefersReducedMotion } from "@/lib/applePhysics";
 
 /**
  * Option 4 ("axolotl"): "Bloop" — Lilac-Lavender & Coral-Gill Chibi Pond Sprite
@@ -15,6 +16,8 @@ export function CueMascotAxolotl({ mood, lookX = 0, audioEnergy = 0 }: CueMascot
   const gillId = `${uid}-gill`;
   const bellyId = `${uid}-belly`;
   const clampedX = Math.max(-1, Math.min(1, lookX));
+  const reduced = prefersReducedMotion();
+  const safeEnergy = reduced ? 0 : audioEnergy;
 
   // Axolotl Choreography: floaty pond idle, rubbery lean on typing, bouncy jelly & fanning gills when listening
   const stageTransform =
@@ -23,7 +26,7 @@ export function CueMascotAxolotl({ mood, lookX = 0, audioEnergy = 0 }: CueMascot
       : mood === "typing"
         ? `translate(${(clampedX * 4).toFixed(2)}px, 14px) scale(0.95, 1.05)`
         : mood === "listening"
-          ? `translate(0px, 5px) scale(${(1 + audioEnergy * 0.065).toFixed(3)})`
+          ? `translate(0px, 5px) scale(${(1 + safeEnergy * 0.065).toFixed(3)})`
           : "translate(-2px, 8px) scale(0.97)";
 
   const headTransform =
