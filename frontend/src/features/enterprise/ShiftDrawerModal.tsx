@@ -9,6 +9,8 @@ import {
   type ShiftRecord,
 } from "@/lib/api";
 import { formatINR } from "@/lib/format";
+import { triggerHaptic } from "@/lib/applePhysics";
+import { AppleBadge, AppleButton, AppleSheetModal } from "@/components/ui/LedgerPrimitives";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 
 export function ShiftDrawerModal({
@@ -48,11 +50,10 @@ export function ShiftDrawerModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, isLiveBackend]);
 
-  if (!open) return null;
-
   const handleOpenShift = async () => {
     const val = Number(cashInput || 0);
     if (Number.isNaN(val) || val < 0) return;
+    triggerHaptic("success");
     setLoading(true);
     setError(null);
     try {
@@ -69,6 +70,7 @@ export function ShiftDrawerModal({
   const handleCloseShift = async () => {
     const val = Number(cashInput || 0);
     if (Number.isNaN(val) || val < 0) return;
+    triggerHaptic("success");
     setLoading(true);
     setError(null);
     try {
@@ -85,130 +87,198 @@ export function ShiftDrawerModal({
   const expectedCash = activeShift?.live_expected_cash ?? todayStats.cashTotal - todayStats.expensesTotal;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md bg-paper-elevated border border-rule-strong rounded-2xl shadow-dock overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-rule flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Wallet className="w-4 h-4 text-vermilion" />
-            <h2 className="text-sm font-semibold text-ink">Cash Drawer & Shift Register</h2>
+    <AppleSheetModal
+      open={open}
+      onClose={onClose}
+      variant="dialog"
+      maxWidthClass="max-w-md"
+      ariaLabel="Cash Drawer & Shift Register"
+    >
+      <div className="bg-white p-6 space-y-5 rounded-[inherit]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[12px] font-medium text-[#6E6E73]">Cash Drawer</p>
+            <h2 className="text-[22px] font-bold tracking-[-0.025em] text-[#1D1D1F] mt-0.5">
+              {activeShift ? "Close Counter Shift" : "Shift Register"}
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-subtle"
+            aria-label="Close shift register"
+            className="w-8 h-8 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#6E6E73] hover:text-[#1D1D1F] inline-flex items-center justify-center transition-colors apple-pressable apple-focus-ring shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4 max-h-[72vh] overflow-y-auto">
-          {!isLiveBackend ? (
-            <p className="text-xs text-ink-secondary bg-paper-subtle border border-rule rounded-xl p-3">
-              Live Cash Drawer reconciliation syncs with Supabase. Today&apos;s estimated net cash in local view:{" "}
-              <strong className="font-mono">{formatINR(expectedCash)}</strong>.
-            </p>
-          ) : migrationMissing ? (
-            <div className="text-xs text-ochre bg-ochre-soft border border-ochre/25 rounded-xl p-3 flex gap-2">
+        {!isLiveBackend ? (
+          <div className="space-y-4">
+            <div className="bg-[#F6F6F8] rounded-2xl p-4 space-y-1.5">
+              <p className="text-[13px] font-medium text-[#1D1D1F]">Local Preview Mode</p>
+              <p className="text-[12px] text-[#6E6E73] leading-relaxed">
+                Live Cash Drawer reconciliation syncs with Supabase. Today&apos;s estimated net cash in local view:{" "}
+                <strong className="font-mono tabular-nums text-[#1D1D1F]">{formatINR(expectedCash)}</strong>.
+              </p>
+            </div>
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                onClick={onClose}
+                className="apple-pressable apple-focus-ring inline-flex items-center justify-center h-10 px-5 rounded-full text-[13px] font-medium bg-[#EFEFF4] hover:bg-[#E5E5EA] text-[#1D1D1F] transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        ) : migrationMissing ? (
+          <div className="space-y-4">
+            <div className="text-[12px] text-[#B25E09] bg-[#FDF2E4] rounded-2xl p-4 flex gap-2.5">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
                 Run <code>005_enterprise_os.sql</code> in Supabase SQL Editor to enable persistent Shift Register
                 closing logs.
               </span>
             </div>
-          ) : loading && shifts.length === 0 ? (
-            <div className="py-8 flex justify-center">
-              <Loader2 className="w-5 h-5 animate-spin text-ink-muted" />
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                onClick={onClose}
+                className="apple-pressable apple-focus-ring inline-flex items-center justify-center h-10 px-5 rounded-full text-[13px] font-medium bg-[#EFEFF4] hover:bg-[#E5E5EA] text-[#1D1D1F] transition-colors"
+              >
+                Close
+              </button>
             </div>
-          ) : (
-            <>
-              <div className="p-3.5 rounded-xl bg-paper border border-rule space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-ink">
-                    {activeShift ? "Active Counter Shift" : "Start New Counter Shift"}
-                  </span>
-                  <span
-                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
-                      activeShift ? "bg-sage-soft text-sage" : "bg-paper-subtle text-ink-muted"
-                    }`}
-                  >
-                    {activeShift ? "OPEN" : "CLOSED"}
-                  </span>
-                </div>
-                {activeShift && (
-                  <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
-                    <div className="p-2 rounded-lg bg-paper-subtle">
-                      <p className="text-[10px] text-ink-muted">Opening Cash</p>
-                      <p className="font-mono font-semibold text-ink">{formatINR(activeShift.opening_cash)}</p>
-                    </div>
-                    <div className="p-2 rounded-lg bg-paper-subtle">
-                      <p className="text-[10px] text-ink-muted">Expected Drawer</p>
-                      <p className="font-mono font-semibold text-sage">{formatINR(expectedCash)}</p>
-                    </div>
-                  </div>
-                )}
+          </div>
+        ) : loading && shifts.length === 0 ? (
+          <div className="py-10 flex justify-center">
+            <Loader2 className="w-5 h-5 animate-spin text-[#86868B]" />
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {/* Shift Status Pill Row */}
+            <div className="bg-[#F6F6F8] rounded-2xl divide-y divide-black/[0.06]">
+              <div className="px-4 min-h-[46px] flex items-center justify-between gap-3">
+                <span className="text-[13px] font-medium text-[#1D1D1F]">
+                  {activeShift ? "Active shift" : "Counter status"}
+                </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                    activeShift
+                      ? "bg-[#EAF6EC] text-[#1C8742]"
+                      : "bg-white text-[#6E6E73]"
+                  }`}
+                >
+                  {activeShift ? "OPEN" : "CLOSED"}
+                </span>
               </div>
+              {activeShift && (
+                <>
+                  <div className="px-4 min-h-[44px] flex items-center justify-between gap-3">
+                    <span className="text-[13px] text-[#6E6E73]">Opening cash</span>
+                    <span className="font-mono font-semibold tabular-nums text-[14px] text-[#1D1D1F]">
+                      {formatINR(activeShift.opening_cash)}
+                    </span>
+                  </div>
+                  <div className="px-4 min-h-[44px] flex items-center justify-between gap-3">
+                    <span className="text-[13px] text-[#6E6E73]">Expected drawer</span>
+                    <span className="font-mono font-semibold tabular-nums text-[14px] text-[#1C8742]">
+                      {formatINR(expectedCash)}
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
 
-              <div className="space-y-2.5">
-                <label className="block text-xs font-medium text-ink">
-                  {activeShift ? "Physical Counted Cash (₹)" : "Opening Cash in Galla (₹)"}
+            {/* Grouped Input Rows */}
+            <div className="bg-[#F6F6F8] rounded-2xl divide-y divide-black/[0.06]">
+              <div className="flex items-center px-4 min-h-[48px] gap-3">
+                <label htmlFor="shift-cash-input" className="w-28 shrink-0 text-[13px] text-[#6E6E73]">
+                  {activeShift ? "Counted cash" : "Opening cash"}
+                </label>
+                <div className="flex items-center gap-1 flex-1 min-w-0">
+                  <span className="text-[15px] font-semibold text-[#1D1D1F]">₹</span>
+                  <input
+                    id="shift-cash-input"
+                    type="number"
+                    min={0}
+                    value={cashInput}
+                    onChange={(e) => setCashInput(e.target.value)}
+                    placeholder={activeShift ? String(expectedCash) : "2000"}
+                    className="w-full bg-transparent text-[15px] font-semibold font-mono tabular-nums text-[#1D1D1F] placeholder:font-normal placeholder:text-[#8E8E93] focus:outline-none py-2"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center px-4 min-h-[46px] gap-3">
+                <label htmlFor="shift-notes-input" className="w-28 shrink-0 text-[13px] text-[#6E6E73]">
+                  Note
                 </label>
                 <input
-                  type="number"
-                  min={0}
-                  value={cashInput}
-                  onChange={(e) => setCashInput(e.target.value)}
-                  placeholder={activeShift ? `Expected ${expectedCash}` : "e.g. 2000"}
-                  className="w-full px-3 py-2 rounded-lg bg-paper border border-rule text-xs font-mono text-ink focus:outline-none focus:border-vermilion"
-                />
-                <input
+                  id="shift-notes-input"
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Optional shift note..."
-                  className="w-full px-3 py-2 rounded-lg bg-paper border border-rule text-xs text-ink focus:outline-none focus:border-vermilion"
+                  placeholder="Optional shift note"
+                  className="flex-1 min-w-0 bg-transparent text-[14px] text-[#1D1D1F] placeholder:text-[#8E8E93] focus:outline-none py-2"
                 />
-                {error && <p className="text-xs text-crimson">{error}</p>}
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={activeShift ? handleCloseShift : handleOpenShift}
-                  className={`w-full py-2.5 px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 ${
-                    activeShift ? "bg-ink text-paper" : "bg-sage text-white"
-                  }`}
-                >
-                  {activeShift ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-                  {activeShift ? "Close Shift & Reconcile" : "Open Counter Shift"}
-                </button>
               </div>
+            </div>
 
-              {shifts.filter((s) => s.status === "closed").length > 0 && (
-                <div className="space-y-2 pt-2 border-t border-rule">
-                  <p className="text-[11px] font-mono uppercase tracking-wider text-ink-muted">
-                    Recent Closed Shifts
-                  </p>
+            {error && <p className="px-1 text-[12px] text-crimson">{error}</p>}
+
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={loading}
+                className="apple-pressable apple-focus-ring inline-flex items-center justify-center h-10 px-5 rounded-full text-[13px] font-medium bg-[#EFEFF4] hover:bg-[#E5E5EA] text-[#1D1D1F] transition-colors disabled:opacity-45"
+              >
+                Cancel
+              </button>
+              <AppleButton
+                variant="primary"
+                size="md"
+                loading={loading}
+                onClick={activeShift ? handleCloseShift : handleOpenShift}
+                className={`flex-1 h-10 rounded-full text-white px-5 text-[13px] ${
+                  activeShift
+                    ? "bg-[#1D1D1F] hover:bg-[#1D1D1F]/90"
+                    : "bg-[#1C8742] hover:bg-[#1C8742]/90"
+                }`}
+              >
+                {activeShift ? "Close Shift & Reconcile" : "Open Counter Shift"}
+              </AppleButton>
+            </div>
+
+            {shifts.filter((s) => s.status === "closed").length > 0 && (
+              <div className="space-y-2 pt-2">
+                <p className="px-1 text-[12px] font-medium text-[#6E6E73]">
+                  Recent closed shifts
+                </p>
+                <div className="bg-[#F6F6F8] rounded-2xl divide-y divide-black/[0.06]">
                   {shifts
                     .filter((s) => s.status === "closed")
                     .slice(0, 4)
                     .map((s) => (
                       <div
                         key={s.id}
-                        className="p-2.5 rounded-lg bg-paper border border-rule flex items-center justify-between text-xs"
+                        className="px-4 py-3 flex items-center justify-between gap-2 text-xs"
                       >
-                        <div>
-                          <p className="font-medium text-ink inline-flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-sage" />
+                        <div className="min-w-0">
+                          <p className="font-medium text-[#1D1D1F] inline-flex items-center gap-1.5 tabular-nums">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#1C8742] shrink-0" />
                             Counted {formatINR(Number(s.counted_cash ?? 0))}
                           </p>
-                          <p className="text-[10px] text-ink-muted">
+                          <p className="text-[11px] text-[#6E6E73] tabular-nums mt-0.5">
                             Expected {formatINR(Number(s.expected_cash ?? 0))}
                           </p>
                         </div>
                         <span
-                          className={`font-mono text-[11px] font-semibold ${
+                          className={`font-mono text-[12px] font-semibold tabular-nums shrink-0 ${
                             Number(s.variance ?? 0) === 0
-                              ? "text-sage"
+                              ? "text-[#1C8742]"
                               : Number(s.variance ?? 0) > 0
-                                ? "text-ochre"
+                                ? "text-[#B25E09]"
                                 : "text-crimson"
                           }`}
                         >
@@ -218,11 +288,11 @@ export function ShiftDrawerModal({
                       </div>
                     ))}
                 </div>
-              )}
-            </>
-          )}
-        </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </AppleSheetModal>
   );
 }

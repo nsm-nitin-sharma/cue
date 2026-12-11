@@ -388,7 +388,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
 
   const [language, setLanguage] = useState<LanguageMode>("hinglish");
   const [mascot, setMascotState] = useState<MascotVariant>("fox");
-  const [uiTheme, setUiThemeState] = useState<UIThemeMode>("atelier");
+  const [uiTheme, setUiThemeState] = useState<UIThemeMode>("console");
   const [ttsEnabled, setTtsEnabled] = useState<boolean>(true);
   const [isOffline, setIsOffline] = useState<boolean>(false);
   const [voicePhase, setVoicePhase] = useState<VoicePhase>("idle");
@@ -449,12 +449,19 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
       ) {
         setMascotState(savedMascot);
       }
+      const themeMigrated = window.localStorage.getItem("cue.uiThemeVersion");
       const savedTheme = window.localStorage.getItem("cue.uiTheme");
-      if (savedTheme === "classic" || savedTheme === "atelier") {
+      if (
+        themeMigrated === "console-v1" &&
+        (savedTheme === "classic" || savedTheme === "atelier" || savedTheme === "console")
+      ) {
         setUiThemeState(savedTheme);
         document.documentElement.dataset.uiTheme = savedTheme;
       } else {
-        document.documentElement.dataset.uiTheme = "atelier";
+        setUiThemeState("console");
+        document.documentElement.dataset.uiTheme = "console";
+        window.localStorage.setItem("cue.uiTheme", "console");
+        window.localStorage.setItem("cue.uiThemeVersion", "console-v1");
       }
     } catch {
       // Ignore storage access restrictions
@@ -475,6 +482,7 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
     try {
       document.documentElement.dataset.uiTheme = theme;
       window.localStorage.setItem("cue.uiTheme", theme);
+      window.localStorage.setItem("cue.uiThemeVersion", "console-v1");
     } catch {
       // Ignore storage access restrictions
     }
@@ -1748,7 +1756,10 @@ export function CueWorkspaceProvider({ children }: { children: React.ReactNode }
         for (const act of res.ui_actions) {
           if (act.type === "navigate" && act.target) {
             setPendingRoutePath(act.target);
-          } else if (act.type === "set_theme" && (act.target === "atelier" || act.target === "classic")) {
+          } else if (
+            act.type === "set_theme" &&
+            (act.target === "atelier" || act.target === "classic" || act.target === "console")
+          ) {
             setUiTheme(act.target);
           } else if (
             act.type === "set_language" &&

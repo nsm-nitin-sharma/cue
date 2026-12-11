@@ -2,6 +2,7 @@
 
 import React, { useId } from "react";
 import type { CueMascotProps } from "@/features/voice/CueMascot";
+import { prefersReducedMotion } from "@/lib/applePhysics";
 
 /** Option 1 ("classic"): Cozy marshmallow plush Cue buddy — preserved intact for instant revert. */
 export function CueMascotClassic({ mood, lookX = 0, audioEnergy = 0 }: CueMascotProps) {
@@ -10,6 +11,8 @@ export function CueMascotClassic({ mood, lookX = 0, audioEnergy = 0 }: CueMascot
   const bodyId = `${uid}-body`;
   const earId = `${uid}-ear`;
   const clampedX = Math.max(-1, Math.min(1, lookX));
+  const reduced = prefersReducedMotion();
+  const safeEnergy = reduced ? 0 : audioEnergy;
 
   const stageTransform =
     mood === "idle"
@@ -17,7 +20,7 @@ export function CueMascotClassic({ mood, lookX = 0, audioEnergy = 0 }: CueMascot
       : mood === "typing"
         ? `translate(${(clampedX * 2.5).toFixed(2)}px, 16px) scale(0.98)`
         : mood === "listening"
-          ? `translate(0px, 4px) scale(${(1 + audioEnergy * 0.055).toFixed(3)})`
+          ? `translate(0px, 4px) scale(${(1 + safeEnergy * 0.055).toFixed(3)})`
           : "translate(-2px, 8px) scale(0.97)";
 
   const headTransform =

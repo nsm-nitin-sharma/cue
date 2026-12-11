@@ -4,105 +4,394 @@
 
 @layer base {
   :root {
-    --c-paper: 247 248 250;
-    --c-paper-elevated: 255 255 255;
-    --c-paper-subtle: 241 243 246;
-    --c-paper-wash: 228 231 236;
-    --c-ink: 15 23 42;
-    --c-ink-secondary: 71 84 103;
-    --c-ink-muted: 102 112 133;
-    --c-ink-faint: 152 162 179;
-    --c-rule: 228 231 236;
-    --c-rule-strong: 208 213 221;
-    --c-vermilion: 29 78 216;
-    --c-vermilion-hover: 30 64 175;
-    --c-vermilion-soft: 239 246 255;
-    --c-vermilion-ring: rgba(37, 99, 235, 0.22);
-    --c-sage: 21 128 61;
-    --c-sage-soft: 236 253 243;
-    --c-ochre: 180 83 9;
-    --c-ochre-soft: 255 250 235;
-    --c-crimson: 185 28 28;
-    --c-crimson-soft: 254 242 242;
-  }
+    /* Platform-native system typography stack with optical sizing + Devanagari fallback */
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, var(--font-devanagari), sans-serif;
+    --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 
-  html[data-ui-theme="atelier"] {
-    --c-paper: 244 241 234;
-    --c-paper-elevated: 252 251 247;
-    --c-paper-subtle: 234 229 218;
-    --c-paper-wash: 221 214 200;
-    --c-ink: 28 25 23;
-    --c-ink-secondary: 87 83 78;
-    --c-ink-muted: 120 113 108;
-    --c-ink-faint: 168 162 158;
-    --c-rule: 221 214 200;
-    --c-rule-strong: 201 192 175;
-    --c-vermilion: 194 65 12;
-    --c-vermilion-hover: 154 52 18;
-    --c-vermilion-soft: 255 247 237;
-    --c-vermilion-ring: rgba(194, 65, 12, 0.22);
-    --c-sage: 21 128 61;
-    --c-sage-soft: 240 253 244;
-    --c-ochre: 161 98 7;
-    --c-ochre-soft: 254 252 232;
-    --c-crimson: 185 28 28;
+    /* Apple tactile & safe-area tokens */
+    --apple-press-scale: 0.97;
+    --apple-hit-padding: 0.625rem;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+
+    /* Unified Apple Silver/White Glass System (Light) */
+    --c-paper: 245 245 247;          /* #F5F5F7 */
+    --c-paper-elevated: 255 255 255; /* #FFFFFF */
+    --c-paper-subtle: 236 238 242;   /* #ECEEF2 */
+    --c-paper-wash: 229 229 234;     /* #E5E5EA */
+    --c-ink: 29 29 31;               /* #1D1D1F */
+    --c-ink-secondary: 110 110 115;  /* #6E6E73 */
+    --c-ink-muted: 134 134 139;      /* #86868B */
+    --c-ink-faint: 174 174 178;      /* #AEAEB2 */
+    --c-rule: 224 224 230;
+    --c-rule-strong: 199 199 204;
+    --c-vermilion: 0 113 227;        /* Apple #0071E3 */
+    --c-vermilion-hover: 0 98 196;   /* #0062C4 */
+    --c-vermilion-soft: 235 244 255; /* #EBF4FF */
+    --c-vermilion-ring: rgba(0, 113, 227, 0.24);
+    --c-sage: 28 135 66;
+    --c-sage-soft: 236 250 241;
+    --c-ochre: 178 94 9;
+    --c-ochre-soft: 255 248 235;
+    --c-crimson: 215 43 43;
     --c-crimson-soft: 254 242 242;
+
+    /* Translucent Material Hierarchy (Apple Silver/White Glass) */
+    --apple-glass-chrome: rgba(255, 255, 255, 0.72);
+    --apple-glass-sidebar: rgba(245, 245, 247, 0.78);
+    --apple-glass-sheet: rgba(255, 255, 255, 0.95);
+    --apple-glass-card: rgba(255, 255, 255, 0.88);
+    --apple-glass-pill: rgba(255, 255, 255, 0.94);
+    --apple-glass-border: rgba(29, 29, 31, 0.08);
+    --apple-glass-highlight: rgba(255, 255, 255, 0.9);
+    --apple-scrim: rgba(15, 23, 42, 0.34);
+    --apple-shadow-card: 0 1px 2px rgba(29, 29, 31, 0.04), 0 6px 18px rgba(29, 29, 31, 0.04);
+    --apple-shadow-sheet: 0 22px 54px rgba(29, 29, 31, 0.16), 0 4px 14px rgba(29, 29, 31, 0.06);
+
     color-scheme: light;
   }
 
+  /* Theme unification: classic, atelier, and console all inherit the single Apple Silver/White Glass system */
+  html[data-ui-theme="atelier"],
+  html[data-ui-theme="console"],
+  html[data-ui-theme="classic"] {
+    --c-paper: 245 245 247;
+    --c-paper-elevated: 255 255 255;
+    --c-paper-subtle: 236 238 242;
+    --c-paper-wash: 229 229 234;
+    --c-ink: 29 29 31;
+    --c-ink-secondary: 110 110 115;
+    --c-ink-muted: 134 134 139;
+    --c-ink-faint: 174 174 178;
+    --c-rule: 224 224 230;
+    --c-rule-strong: 199 199 204;
+    --c-vermilion: 0 113 227;
+    --c-vermilion-hover: 0 98 196;
+    --c-vermilion-soft: 235 244 255;
+    --c-vermilion-ring: rgba(0, 113, 227, 0.24);
+  }
+
+  /* Explicit Dark Surface Tokens (opt-in only via data-color-scheme="dark") */
+
+  html[data-color-scheme="dark"] {
+    --c-paper: 22 22 24;
+    --c-paper-elevated: 29 29 31;
+    --c-paper-subtle: 44 44 46;
+    --c-paper-wash: 58 58 60;
+    --c-ink: 245 245 247;
+    --c-ink-secondary: 161 161 166;
+    --c-ink-muted: 142 142 147;
+    --c-ink-faint: 99 99 102;
+    --c-rule: 56 56 58;
+    --c-rule-strong: 72 72 74;
+    --c-vermilion: 10 132 255;
+    --c-vermilion-hover: 64 156 255;
+    --c-vermilion-soft: 18 42 74;
+    --c-vermilion-ring: rgba(10, 132, 255, 0.34);
+    --apple-glass-chrome: rgba(29, 29, 31, 0.72);
+    --apple-glass-sidebar: rgba(22, 22, 24, 0.82);
+    --apple-glass-sheet: rgba(34, 34, 36, 0.86);
+    --apple-glass-card: rgba(34, 34, 36, 0.8);
+    --apple-glass-pill: rgba(54, 54, 58, 0.88);
+    --apple-glass-border: rgba(255, 255, 255, 0.12);
+    --apple-glass-highlight: rgba(255, 255, 255, 0.16);
+    --apple-scrim: rgba(0, 0, 0, 0.56);
+    color-scheme: dark;
+  }
+
   html {
+    font-size: 100%;
+    line-height: 1.5;
+    font-optical-sizing: auto;
     background-color: rgb(var(--c-paper));
     color: rgb(var(--c-ink));
     overscroll-behavior-x: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    transition: background-color 240ms ease, color 240ms ease;
   }
 
   body {
     background-color: rgb(var(--c-paper));
     color: rgb(var(--c-ink));
     overscroll-behavior-x: none;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    transition: background-color 220ms ease, color 220ms ease;
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
+    font-feature-settings: "kern" 1, "liga" 1, "cv02", "cv03", "cv04", "cv11";
+    transition: background-color 240ms ease, color 240ms ease;
+  }
+
+  h1, h2, h3, h4 {
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 }
 
-html[data-ui-theme="atelier"] .receipt-slip {
-  background: #FCFBF7;
-  border-color: #DDD6C8;
-  border-radius: 16px;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 8px 24px rgba(28, 25, 23, 0.05);
+/* ============================================================================
+ * Apple Optical Typography Scale (WWDC 2020: size-specific tracking & inverse leading)
+ * ============================================================================ */
+@layer components {
+  .type-large-title {
+    font-size: clamp(1.75rem, 3.2vw, 2.25rem);
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    font-weight: 700;
+    font-optical-sizing: auto;
+  }
+
+  .type-title-1 {
+    font-size: 1.5rem;
+    line-height: 1.15;
+    letter-spacing: -0.022em;
+    font-weight: 600;
+    font-optical-sizing: auto;
+  }
+
+  .type-title-2 {
+    font-size: 1.25rem;
+    line-height: 1.2;
+    letter-spacing: -0.018em;
+    font-weight: 600;
+    font-optical-sizing: auto;
+  }
+
+  .type-title-3 {
+    font-size: 1.0625rem;
+    line-height: 1.25;
+    letter-spacing: -0.014em;
+    font-weight: 600;
+    font-optical-sizing: auto;
+  }
+
+  .type-headline {
+    font-size: 0.9375rem;
+    line-height: 1.32;
+    letter-spacing: -0.01em;
+    font-weight: 600;
+    font-optical-sizing: auto;
+  }
+
+  .type-body {
+    font-size: 0.9375rem;
+    line-height: 1.48;
+    letter-spacing: 0em;
+    font-weight: 400;
+    font-optical-sizing: auto;
+  }
+
+  .type-callout {
+    font-size: 0.875rem;
+    line-height: 1.42;
+    letter-spacing: -0.004em;
+    font-weight: 400;
+    font-optical-sizing: auto;
+  }
+
+  .type-subheadline {
+    font-size: 0.8125rem;
+    line-height: 1.38;
+    letter-spacing: 0.004em;
+    font-weight: 400;
+    font-optical-sizing: auto;
+  }
+
+  .type-footnote {
+    font-size: 0.75rem;
+    line-height: 1.34;
+    letter-spacing: 0.01em;
+    font-weight: 400;
+    font-optical-sizing: auto;
+  }
+
+  .type-caption {
+    font-size: 0.6875rem;
+    line-height: 1.28;
+    letter-spacing: 0.018em;
+    font-weight: 500;
+    font-optical-sizing: auto;
+  }
+
+  .type-metric {
+    font-variant-numeric: tabular-nums;
+    line-height: 1.08;
+    letter-spacing: -0.024em;
+    font-optical-sizing: auto;
+  }
+
+  /* ==========================================================================
+   * Apple Translucent Material Layers & Catch-Light Top Borders
+   * ========================================================================== */
+  .apple-material-chrome {
+    background: var(--apple-glass-chrome);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    border-color: var(--apple-glass-border);
+    box-shadow: inset 0 1px 0 var(--apple-glass-highlight);
+  }
+
+  .apple-material-sidebar {
+    background: var(--apple-glass-sidebar);
+    -webkit-backdrop-filter: blur(28px) saturate(165%);
+    backdrop-filter: blur(28px) saturate(165%);
+    border-color: var(--apple-glass-border);
+    box-shadow: inset 0 1px 0 var(--apple-glass-highlight);
+  }
+
+  .apple-material-sheet {
+    background: var(--apple-glass-sheet);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid var(--apple-glass-border);
+    box-shadow:
+      inset 0 1px 0 var(--apple-glass-highlight),
+      var(--apple-shadow-sheet);
+  }
+
+  .apple-material-card {
+    background: var(--apple-glass-card);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    backdrop-filter: blur(14px) saturate(150%);
+    border: 1px solid var(--apple-glass-border);
+    box-shadow:
+      inset 0 1px 0 var(--apple-glass-highlight),
+      var(--apple-shadow-card);
+  }
+
+  .apple-material-pill {
+    background: var(--apple-glass-pill);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    backdrop-filter: blur(12px) saturate(160%);
+    border: 1px solid var(--apple-glass-border);
+    box-shadow:
+      inset 0 1px 0 var(--apple-glass-highlight),
+      0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+
+  .apple-vibrancy-text {
+    color: rgb(var(--c-ink));
+    font-weight: 500;
+    letter-spacing: 0.008em;
+  }
+
+  .apple-vibrancy-muted {
+    color: rgb(var(--c-ink-secondary));
+    font-weight: 500;
+    letter-spacing: 0.012em;
+  }
+
+  .apple-scrim {
+    background-color: var(--apple-scrim);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
+
+  /* ==========================================================================
+   * Scroll Edge Fade Masks (replacing hard 1px dividers under floating chrome)
+   * ========================================================================== */
+  .apple-scroll-fade-y {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      #000 1rem,
+      #000 calc(100% - 1rem),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      #000 1rem,
+      #000 calc(100% - 1rem),
+      transparent 100%
+    );
+  }
+
+  .apple-scroll-fade-top {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 1rem, #000 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 1rem, #000 100%);
+  }
+
+  .apple-scroll-fade-bottom {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 1.25rem), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 1.25rem), transparent 100%);
+  }
+
+  .apple-scroll-fade-x {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 0.75rem,
+      #000 calc(100% - 0.75rem),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 0.75rem,
+      #000 calc(100% - 0.75rem),
+      transparent 100%
+    );
+  }
+
+  /* ==========================================================================
+   * Instant Pointer-Down Press Feedback, ~10px Hit Padding & Focus Ring
+   * ========================================================================== */
+  .apple-pressable {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform 95ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 140ms ease,
+      border-color 140ms ease,
+      opacity 140ms ease;
+  }
+
+  .apple-pressable:active:not(:disabled),
+  .apple-pressable[data-pressed="true"]:not(:disabled) {
+    transform: scale(var(--apple-press-scale, 0.97));
+  }
+
+  .apple-hit-target {
+    position: relative;
+  }
+
+  .apple-hit-target::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--apple-hit-padding, 0.625rem));
+  }
+
+  .apple-focus-ring:focus-visible {
+    outline: 2px solid rgb(var(--c-vermilion));
+    outline-offset: 2px;
+  }
+
+  /* Safe-area utility classes */
+  .pt-safe {
+    padding-top: var(--safe-top);
+  }
+  .pb-safe {
+    padding-bottom: var(--safe-bottom);
+  }
+  .px-safe {
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
+  }
 }
 
-html[data-ui-theme="atelier"] .receipt-slip::before {
-  width: 4px;
-  border-radius: 16px 0 0 16px;
-}
-
-html[data-ui-theme="atelier"] .atelier-canvas-bg {
-  background-image:
-    radial-gradient(ellipse 70% 45% at 15% 0%, rgba(194, 65, 12, 0.045), transparent 65%),
-    radial-gradient(ellipse 60% 45% at 85% 15%, rgba(21, 128, 61, 0.035), transparent 60%);
-}
-
-html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb {
-  background: #D6CEC0;
-}
-
-html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover {
-  background: #B8AE9C;
-}
-
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Institutional ledger receipt card */
+/* Ledger receipt card (theme & color-scheme adaptive) */
 .receipt-slip {
   position: relative;
-  background: #FFFFFF;
-  border: 1px solid #E4E7EC;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 12px rgba(16, 24, 40, 0.03);
+  background: rgb(var(--c-paper-elevated));
+  border: 1px solid rgb(var(--c-rule));
+  box-shadow: var(--apple-shadow-card);
+  transition: background-color 220ms ease, border-color 220ms ease;
 }
 
 .receipt-slip::before {
@@ -113,7 +402,34 @@ html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover {
   bottom: 0;
   width: 3px;
   border-radius: 12px 0 0 12px;
-  background: var(--slip-accent, #15803D);
+  background: var(--slip-accent, rgb(var(--c-sage)));
+}
+
+html[data-ui-theme="atelier"] .receipt-slip {
+  border-radius: 1rem;
+}
+
+html[data-ui-theme="atelier"] .receipt-slip::before {
+  width: 4px;
+  border-radius: 1rem 0 0 1rem;
+}
+
+html[data-ui-theme="atelier"] .atelier-canvas-bg {
+  background-image:
+    radial-gradient(ellipse 70% 45% at 15% 0%, rgba(0, 113, 227, 0.04), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 85% 15%, rgba(28, 135, 66, 0.03), transparent 60%);
+}
+
+html[data-ui-theme="console"] .receipt-slip {
+  border-radius: 1rem;
+}
+
+html[data-ui-theme="console"] .receipt-slip::before {
+  display: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -134,18 +450,21 @@ html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D0D5DD;
+  background: rgb(var(--c-rule-strong));
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #98A2B3;
+  background: rgb(var(--c-ink-muted));
 }
 
+/* ============================================================================
+ * Short, Non-Looping Enter Transitions (Zero Slow Looping Animations)
+ * ============================================================================ */
 @keyframes pageEnter {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.992);
+    transform: translateY(8px) scale(0.994);
   }
   to {
     opacity: 1;
@@ -156,7 +475,7 @@ html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover {
 @keyframes panelExpand {
   from {
     opacity: 0;
-    transform: translateY(-6px) scale(0.985);
+    transform: translateY(-4px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -172,7 +491,7 @@ html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover {
 @keyframes drawerLeft {
   from {
     opacity: 0.6;
-    transform: translateX(-20px);
+    transform: translateX(-18px);
   }
   to {
     opacity: 1;
@@ -183,7 +502,7 @@ html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover {
 @keyframes drawerRight {
   from {
     opacity: 0.6;
-    transform: translateX(20px);
+    transform: translateX(18px);
   }
   to {
     opacity: 1;
@@ -191,52 +510,10 @@ html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover {
   }
 }
 
-@keyframes orbBreathe {
-  0%, 100% {
-    transform: scale(1);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18), 0 0 0 0 rgba(225, 77, 42, 0.24);
-  }
-  50% {
-    transform: scale(1.045);
-    box-shadow: 0 12px 32px rgba(225, 77, 42, 0.22), 0 0 0 12px rgba(225, 77, 42, 0);
-  }
-}
-
-@keyframes orbHaloRotate {
-  0% {
-    transform: rotate(0deg) scale(1);
-    opacity: 0.45;
-  }
-  50% {
-    transform: rotate(180deg) scale(1.1);
-    opacity: 0.85;
-  }
-  100% {
-    transform: rotate(360deg) scale(1);
-    opacity: 0.45;
-  }
-}
-
-@keyframes orbWavePulse {
-  0%, 100% {
-    transform: scaleY(0.45);
-    opacity: 0.55;
-  }
-  50% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-}
-
-.animate-page-enter {
-  animation: pageEnter 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
-}
-
 @keyframes tabSlideFromRight {
   from {
-    opacity: 0;
-    transform: translateX(36px);
+    opacity: 0.45;
+    transform: translateX(12px);
   }
   to {
     opacity: 1;
@@ -246,8 +523,8 @@ html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover {
 
 @keyframes tabSlideFromLeft {
   from {
-    opacity: 0;
-    transform: translateX(-36px);
+    opacity: 0.45;
+    transform: translateX(-12px);
   }
   to {
     opacity: 1;
@@ -255,321 +532,236 @@ html[data-ui-theme="atelier"] ::-webkit-scrollbar-thumb:hover {
   }
 }
 
+@keyframes cueIrisLock {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.14);
+    opacity: 0;
+  }
+}
+
+@keyframes cuePhotonGlide {
+  0% {
+    left: 2%;
+    opacity: 0.35;
+  }
+  15%, 85% {
+    opacity: 1;
+  }
+  100% {
+    left: calc(98% - 3.5rem);
+    opacity: 0.35;
+  }
+}
+
+@keyframes cueBarHarmonic {
+  0%, 100% {
+    transform: scaleY(0.45);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 0.9;
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .animate-tab-from-right {
-  animation: tabSlideFromRight 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: tabSlideFromRight 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-tab-from-left {
-  animation: tabSlideFromLeft 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: tabSlideFromLeft 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-panel-expand {
-  animation: panelExpand 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: panelExpand 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-fade-backdrop {
-  animation: fadeBackdrop 220ms ease-out both;
+  animation: fadeBackdrop 180ms ease-out both;
 }
 
 .animate-drawer-left {
-  animation: drawerLeft 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: drawerLeft 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-drawer-right {
-  animation: drawerRight 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: drawerRight 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.animate-orb-breathe {
-  animation: orbBreathe 2.8s ease-in-out infinite;
-}
-
-.animate-orb-halo {
-  animation: orbHaloRotate 7s linear infinite;
-}
-
-.animate-orb-wave {
-  animation: orbWavePulse 1.4s ease-in-out infinite;
-}
-
-/* Reversible jiggly & springy large-orb animations */
-@keyframes orbJiggle {
-  0%, 100% {
-    border-radius: 52% 48% 51% 49% / 49% 52% 48% 51%;
-    transform: scale(1) rotate(0deg);
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.2), 0 0 0 0 rgba(225, 77, 42, 0.22);
-  }
-  25% {
-    border-radius: 47% 53% 48% 52% / 53% 47% 52% 48%;
-    transform: scale(1.045, 0.975) rotate(-1.5deg);
-  }
-  50% {
-    border-radius: 53% 47% 52% 48% / 47% 53% 48% 52%;
-    transform: scale(0.98, 1.045) rotate(1.5deg);
-    box-shadow: 0 14px 36px rgba(225, 77, 42, 0.24), 0 0 0 14px rgba(225, 77, 42, 0);
-  }
-  75% {
-    border-radius: 48% 52% 47% 53% / 52% 48% 53% 47%;
-    transform: scale(1.03, 0.985) rotate(-1deg);
-  }
-}
-
-@keyframes orbJiggleActive {
-  0%, 100% {
-    border-radius: 54% 46% 52% 48% / 48% 54% 46% 52%;
-    transform: scale(1.05, 1.03) rotate(-1deg);
-  }
-  33% {
-    border-radius: 46% 54% 48% 52% / 54% 46% 52% 48%;
-    transform: scale(1.08, 0.97) rotate(1.8deg);
-  }
-  66% {
-    border-radius: 52% 48% 45% 55% / 46% 53% 47% 54%;
-    transform: scale(0.98, 1.09) rotate(-1.6deg);
-  }
-}
-
-.animate-orb-jiggle {
-  animation: orbJiggle 4.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-  will-change: transform, border-radius;
-}
-
-.animate-orb-jiggle-active {
-  animation: orbJiggleActive 2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
-  will-change: transform, border-radius;
-}
-
-.orb-spring-transition {
-  transition:
-    transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    border-radius 500ms ease,
-    box-shadow 350ms ease,
-    background-color 300ms ease,
-    border-color 300ms ease;
-}
-
-/* Cue Mascot character animations (monochrome / clean neutral shell) */
-@keyframes cueIdleBob {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-2.4px) rotate(1.2deg);
-  }
-}
-
-@keyframes cueListenSway {
-  0%, 100% {
-    transform: translateY(0px) rotate(-1.5deg);
-  }
-  50% {
-    transform: translateY(-2px) rotate(1.5deg);
-  }
-}
-
-@keyframes cueBlink {
-  0%, 44%, 48%, 92%, 96%, 100% {
-    transform: scaleY(1);
-  }
-  46%, 94% {
-    transform: scaleY(0.08);
-  }
-}
-
-@keyframes cueThoughtDot {
-  0%, 100% {
-    transform: translateY(0px) scale(0.9);
-    opacity: 0.45;
-  }
-  50% {
-    transform: translateY(-3.5px) scale(1.12);
-    opacity: 1;
-  }
-}
-
-@keyframes cueWaveArc {
-  0%, 100% {
-    opacity: 0.25;
-    transform: scale(0.95);
-  }
-  50% {
-    opacity: 0.9;
-    transform: scale(1.06);
-  }
-}
-
+.orb-spring-transition,
 .cue-spring-move {
-  transition: transform 460ms cubic-bezier(0.34, 1.48, 0.64, 1), opacity 260ms ease;
+  transition:
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 320ms ease,
+    box-shadow 260ms ease,
+    background-color 220ms ease,
+    border-color 220ms ease,
+    opacity 220ms ease;
 }
 
 .cue-gaze-move {
-  transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.animate-cue-idle-bob {
-  animation: cueIdleBob 3.4s ease-in-out infinite;
-}
-
-.animate-cue-listen-sway {
-  animation: cueListenSway 1.5s ease-in-out infinite;
-}
-
-.animate-cue-blink {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: cueBlink 5.2s ease-in-out infinite;
-}
-
-.animate-cue-thought-dot {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: cueThoughtDot 1.3s ease-in-out infinite;
-}
-
-.animate-cue-wave-arc {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: cueWaveArc 1.2s ease-in-out infinite;
-}
-
-@keyframes cueBellSwing {
-  0%, 100% {
-    transform: rotate(-10deg);
-  }
-  50% {
-    transform: rotate(10deg);
-  }
-}
-
-.animate-cue-bell {
-  transform-box: fill-box;
-  transform-origin: top center;
-  animation: cueBellSwing 0.55s ease-in-out infinite;
-}
-
-/* Signature Classic Bunny ("Cue"): gentle ear twitch */
-@keyframes cueBunnyEarTwitch {
-  0%, 72%, 100% { transform: rotate(0deg); }
-  78% { transform: rotate(-9deg); }
-  84% { transform: rotate(3deg); }
-  90% { transform: rotate(-6deg); }
-}
-.animate-cue-ear-twitch {
-  transform-box: fill-box;
-  transform-origin: bottom center;
-  animation: cueBunnyEarTwitch 4.2s ease-in-out infinite;
-}
-
-/* Signature Fox ("Kiko"): sneaky side prowl & tail swish */
-@keyframes foxProwlIdle {
-  0%, 100% { transform: translate(-4px, 0px) rotate(-4deg); }
-  50% { transform: translate(4px, -1.5px) rotate(3deg); }
-}
-@keyframes foxTailWag {
-  0%, 100% { transform: rotate(-8deg); }
-  50% { transform: rotate(10deg); }
-}
-.animate-fox-prowl {
-  animation: foxProwlIdle 3.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-}
-.animate-fox-tail {
-  transform-box: fill-box;
-  transform-origin: bottom left;
-  animation: foxTailWag 1.4s ease-in-out infinite;
-}
-
-/* Signature Owl ("Ollie"): rhythmic owl neck micro-ticks & wise tilt */
-@keyframes owlPerchIdle {
-  0%, 36%, 100% { transform: rotate(0deg) translateY(0px); }
-  42%, 58% { transform: rotate(-5deg) translateY(-1px); }
-  66%, 82% { transform: rotate(5deg) translateY(-1px); }
-}
-@keyframes owlListenHover {
-  0%, 100% { transform: translateY(0px) scale(1); }
-  50% { transform: translateY(-2.5px) scale(1.03); }
-}
-.animate-owl-perch {
-  transform-box: fill-box;
-  transform-origin: bottom center;
-  animation: owlPerchIdle 5.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-.animate-owl-hover {
-  animation: owlListenHover 1.9s ease-in-out infinite;
-}
-
-/* Signature Axolotl ("Bloop"): underwater float, jelly squish, gill flutter & bubbles */
-@keyframes axolotlFloat {
-  0%, 100% { transform: translate(0px, 0px) rotate(-2deg); }
-  33% { transform: translate(2.5px, -3px) rotate(2deg); }
-  66% { transform: translate(-2.5px, -1.5px) rotate(-1deg); }
-}
-@keyframes axolotlJellyListen {
-  0%, 100% { transform: scale(1, 1) translateY(0px); }
-  35% { transform: scale(1.07, 0.94) translateY(1.5px); }
-  70% { transform: scale(0.95, 1.06) translateY(-3px); }
-}
-@keyframes bloopBubbleRise {
-  0% { transform: translateY(0px) scale(0.75); opacity: 0; }
-  25% { opacity: 0.75; }
-  85% { opacity: 0.55; }
-  100% { transform: translateY(-14px) scale(1.1); opacity: 0; }
-}
-@keyframes bloopGillFlutter {
-  0%, 100% { transform: rotate(-4deg); }
-  50% { transform: rotate(6deg); }
-}
-.animate-axolotl-float {
-  animation: axolotlFloat 3.6s ease-in-out infinite;
-}
-.animate-axolotl-jelly {
-  transform-box: fill-box;
-  transform-origin: bottom center;
-  animation: axolotlJellyListen 1.25s ease-in-out infinite;
-}
-.animate-bloop-bubble {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: bloopBubbleRise 2.4s ease-out infinite;
-}
-.animate-bloop-gill {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: bloopGillFlutter 0.75s ease-in-out infinite;
-}
-
-@keyframes cueKineticSweep {
-  0% {
-    transform: translateY(-60%) scaleX(0.85);
-    opacity: 0.25;
-  }
-  50% {
-    transform: translateY(15%) scaleX(1);
-    opacity: 0.95;
-  }
-  100% {
-    transform: translateY(90%) scaleX(0.85);
-    opacity: 0.25;
-  }
-}
-
-@keyframes cueReticleBreathe {
-  0%, 100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(0.95);
-  }
-}
-
-.animate-cue-sweep {
-  animation: cueKineticSweep 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
-}
-
+/* Slow ambient loops (~0.2-0.4Hz) intentionally disabled per Apple Fluid Interfaces guidance */
+.animate-orb-breathe,
+.animate-orb-halo,
+.animate-orb-jiggle,
+.animate-orb-jiggle-active,
+.animate-cue-idle-bob,
+.animate-cue-listen-sway,
+.animate-cue-blink,
+.animate-cue-thought-dot,
+.animate-cue-wave-arc,
+.animate-cue-bell,
+.animate-cue-ear-twitch,
+.animate-fox-prowl,
+.animate-fox-tail,
+.animate-owl-perch,
+.animate-owl-hover,
+.animate-axolotl-float,
+.animate-axolotl-jelly,
+.animate-bloop-bubble,
+.animate-bloop-gill,
 .animate-cue-reticle {
-  animation: cueReticleBreathe 1.8s ease-in-out infinite;
+  animation: none !important;
 }
 
+/* Active high-frequency task indicators (scanner / audio bars) */
+.animate-orb-wave,
+.animate-cue-bar-harmonic {
+  transform-origin: center;
+  animation: cueBarHarmonic 0.95s ease-in-out infinite;
+}
+
+.animate-cue-photon {
+  animation: cuePhotonGlide 1.25s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+}
+
+.animate-cue-iris-lock {
+  animation: cueIrisLock 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ============================================================================
+ * Accessibility: Reduced Motion, Reduced Transparency, More Contrast
+ * ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-page-enter,
+  .animate-tab-from-right,
+  .animate-tab-from-left,
+  .animate-panel-expand,
+  .animate-drawer-left,
+  .animate-drawer-right {
+    animation: fadeBackdrop 160ms ease both !important;
+    transform: none !important;
+  }
+
+  .animate-orb-wave,
+  .animate-cue-bar-harmonic,
+  .animate-cue-photon,
+  .animate-cue-iris-lock {
+    animation: none !important;
+  }
+
+  .apple-pressable {
+    transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+  }
+
+  .apple-pressable:active:not(:disabled),
+  .apple-pressable[data-pressed="true"]:not(:disabled) {
+    transform: none !important;
+    opacity: 0.78;
+  }
+
+  .orb-spring-transition,
+  .cue-spring-move,
+  .cue-gaze-move {
+    transition: opacity 160ms ease, background-color 160ms ease, border-color 160ms ease !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .apple-material-chrome,
+  .apple-material-sidebar,
+  .apple-material-sheet,
+  .apple-material-card,
+  .apple-material-pill,
+  .apple-scrim {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .apple-material-chrome,
+  .apple-material-sheet,
+  .apple-material-card,
+  .apple-material-pill {
+    background: rgb(var(--c-paper-elevated)) !important;
+  }
+
+  .apple-material-sidebar {
+    background: rgb(var(--c-paper-subtle)) !important;
+  }
+
+  .apple-scrim {
+    background-color: rgba(15, 23, 42, 0.56) !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  html[data-ui-theme="atelier"],
+  html[data-ui-theme="console"],
+  html[data-ui-theme="classic"] {
+    --c-rule: 148 156 170;
+    --c-rule-strong: 71 84 103;
+    --c-ink-muted: 64 72 86;
+    --apple-glass-border: rgb(var(--c-ink) / 0.42);
+    --apple-glass-highlight: rgb(var(--c-paper-elevated));
+  }
+
+  html[data-color-scheme="dark"] {
+    --c-rule: 130 140 158;
+    --c-rule-strong: 200 208 220;
+    --c-ink-muted: 210 218 230;
+    --apple-glass-border: rgba(255, 255, 255, 0.52);
+  }
+
+  .apple-material-chrome,
+  .apple-material-sidebar,
+  .apple-material-sheet,
+  .apple-material-card,
+  .apple-material-pill {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgb(var(--c-paper-elevated)) !important;
+    border: 1.5px solid rgb(var(--c-ink) / 0.48) !important;
+  }
+
+  .receipt-slip {
+    border-width: 1.5px !important;
+    border-color: rgb(var(--c-ink) / 0.48) !important;
+  }
+}
+
+/* ============================================================================
+ * 80mm Thermal Receipt Print Media
+ * ============================================================================ */
 @media print {
   body * {
     visibility: hidden !important;

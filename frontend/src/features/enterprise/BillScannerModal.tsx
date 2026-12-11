@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { BarcodeDetector } from "barcode-detector/ponyfill";
+import { prepareZXingModule, readBarcodes, type ReaderOptions } from "zxing-wasm/reader";
 import {
   Camera,
   QrCode,
@@ -19,6 +19,7 @@ import {
   Volume2,
   VolumeX,
   Flashlight,
+  Focus,
 } from "lucide-react";
 import {
   lookupBarcodeRemote,
@@ -28,6 +29,8 @@ import {
   type ScannedBillItem,
 } from "@/lib/api";
 import { formatINR } from "@/lib/format";
+import { triggerHaptic } from "@/lib/applePhysics";
+import { AppleButton, AppleSheetModal } from "@/components/ui/LedgerPrimitives";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import type { BaseUnit, Product } from "@/types/cue";
 
@@ -111,6 +114,93 @@ function playScanError(muted: boolean) {
   }
 }
 
+const ALL_POS_FORMATS: NonNullable<ReaderOptions["formats"]> = [
+  "EAN-13",
+  "EAN-8",
+  "UPC-A",
+  "UPC-E",
+  "Code128",
+  "Code39",
+  "ITF",
+  "QRCode",
+];
+
+// Checksum-enforced formats safe for single-line (minLineCount: 1) macro recovery
+const RETAIL_CHECKSUM_FORMATS: NonNullable<ReaderOptions["formats"]> = [
+  "EAN-13",
+  "EAN-8",
+  "UPC-A",
+  "UPC-E",
+  "Code128",
+  "QRCode",
+];
+
+/**
+ * Normalizes contrast via 3%-97% luminance stretch and applies a 1D horizontal
+ * unsharp mask so tightly packed, slightly blurred bars separate cleanly.
+ */
+function enhanceBarcodeStrip(imageData: ImageData): void {
+  const { data, width, height } = imageData;
+  const total = width * height;
+  if (total === 0) return;
+
+  const luma = new Uint8Array(total);
+  const hist = new Uint32Array(256);
+
+  for (let i = 0, p = 0; i < total; i += 1, p += 4) {
+    const y = (77 * data[p] + 150 * data[p + 1] + 29 * data[p + 2]) >> 8;
+    luma[i] = y;
+    hist[y] += 1;
+  }
+
+  const lowTarget = Math.floor(total * 0.03);
+  const highTarget = Math.floor(total * 0.97);
+  let acc = 0;
+  let low = 0;
+  let high = 255;
+  for (let v = 0; v < 256; v += 1) {
+    acc += hist[v];
+    if (acc >= lowTarget) {
+      low = v;
+      break;
+    }
+  }
+  acc = 0;
+  for (let v = 0; v < 256; v += 1) {
+    acc += hist[v];
+    if (acc >= highTarget) {
+      high = v;
+      break;
+    }
+  }
+  const span = Math.max(24, high - low);
+  const scale = 255 / span;
+
+  for (let i = 0; i < total; i += 1) {
+    const s = (luma[i] - low) * scale;
+    luma[i] = s <= 0 ? 0 : s >= 255 ? 255 : s | 0;
+  }
+
+  // Step 2 pixels when upscaled so narrow 2-3px bars sharpen without ringing
+  const step = width >= 720 ? 2 : 1;
+  for (let row = 0; row < height; row += 1) {
+    const rowOff = row * width;
+    for (let col = 0; col < width; col += 1) {
+      const idx = rowOff + col;
+      const c = luma[idx];
+      const l = luma[rowOff + (col >= step ? col - step : 0)];
+      const r = luma[rowOff + (col + step < width ? col + step : width - 1)];
+      const sharp = Math.round(2.5 * c - 0.75 * l - 0.75 * r);
+      const val = sharp <= 0 ? 0 : sharp >= 255 ? 255 : sharp;
+      const p = idx * 4;
+      data[p] = val;
+      data[p + 1] = val;
+      data[p + 2] = val;
+      data[p + 3] = 255;
+    }
+  }
+}
+
 export function BillScannerModal({
   open,
   onClose,
@@ -134,6 +224,9 @@ export function BillScannerModal({
   const [cameraActive, setCameraActive] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState<number>(1);
+  const [hwZoomSupported, setHwZoomSupported] = useState(false);
+  const [focusRing, setFocusRing] = useState<{ xPct: number; yPct: number } | null>(null);
   const [soundMuted, setSoundMuted] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
   const [scanLockedLabel, setScanLockedLabel] = useState<string | null>(null);
@@ -170,6 +263,15 @@ export function BillScannerModal({
   const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const lastScanRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
+  const lastDecodeAtRef = useRef<number>(0);
+  const zoomRef = useRef<number>(1);
+  const zoomCapsRef = useRef<{ min: number; max: number; hwSupported: boolean }>({
+    min: 1,
+    max: 3,
+    hwSupported: false,
+  });
+  const focusBusyRef = useRef<boolean>(false);
+  const focusRingTimerRef = useRef<number | null>(null);
   const lockTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -190,6 +292,10 @@ export function BillScannerModal({
       window.clearInterval(pulseTimerRef.current);
       pulseTimerRef.current = null;
     }
+    if (focusRingTimerRef.current) {
+      window.clearTimeout(focusRingTimerRef.current);
+      focusRingTimerRef.current = null;
+    }
     try {
       controlsRef.current?.stop();
     } catch {
@@ -207,6 +313,11 @@ export function BillScannerModal({
     }
     setTorchOn(false);
     setTorchSupported(false);
+    setHwZoomSupported(false);
+    setZoomLevel(1);
+    zoomRef.current = 1;
+    zoomCapsRef.current = { min: 1, max: 3, hwSupported: false };
+    setFocusRing(null);
     setCameraActive(false);
     lastScanRef.current = { code: "", at: 0 };
   }, []);
@@ -216,6 +327,7 @@ export function BillScannerModal({
       stopCamera();
       setStatusNote(null);
     } else if (tab === "pos") {
+      prepareZXingModule({ fireImmediately: true }).catch(() => {});
       window.setTimeout(() => inputRef.current?.focus(), 120);
     }
   }, [open, stopCamera, tab]);
@@ -378,6 +490,71 @@ export function BillScannerModal({
     }
   };
 
+  const applyCameraZoom = useCallback(async (nextZoom: number) => {
+    const caps = zoomCapsRef.current;
+    const clamped = caps.hwSupported
+      ? Math.min(caps.max, Math.max(caps.min, nextZoom))
+      : nextZoom;
+    setZoomLevel(clamped);
+    zoomRef.current = clamped;
+    const track = streamRef.current?.getVideoTracks()?.[0];
+    if (track && caps.hwSupported) {
+      try {
+        await track.applyConstraints({
+          advanced: [{ zoom: clamped } as unknown as MediaTrackConstraintSet],
+        });
+      } catch {
+        // fallback to software ROI zoom seamlessly
+      }
+    }
+  }, []);
+
+  const triggerCameraFocus = useCallback(async (normPoint?: { x: number; y: number }) => {
+    const track = streamRef.current?.getVideoTracks()?.[0];
+    if (!track || focusBusyRef.current) return;
+    const caps = track.getCapabilities?.() as
+      | { focusMode?: string[]; pointsOfInterest?: unknown }
+      | undefined;
+    if (!caps?.focusMode?.length) return;
+    focusBusyRef.current = true;
+    try {
+      if (caps.focusMode.includes("single-shot")) {
+        try {
+          const singleShot: Record<string, unknown> = { focusMode: "single-shot" };
+          if (normPoint) singleShot.pointsOfInterest = [normPoint];
+          await track.applyConstraints({
+            advanced: [singleShot as unknown as MediaTrackConstraintSet],
+          });
+        } catch {
+          await track.applyConstraints({
+            advanced: [{ focusMode: "single-shot" } as unknown as MediaTrackConstraintSet],
+          });
+        }
+        await new Promise((r) => setTimeout(r, 320));
+      }
+      if (caps.focusMode.includes("continuous")) {
+        await track.applyConstraints({
+          advanced: [{ focusMode: "continuous" } as unknown as MediaTrackConstraintSet],
+        });
+      }
+    } catch {
+      // ignore unsupported focus constraints
+    } finally {
+      focusBusyRef.current = false;
+    }
+  }, []);
+
+  const handleViewfinderTap = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    const ny = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+    setFocusRing({ xPct: nx * 100, yPct: ny * 100 });
+    if (focusRingTimerRef.current) window.clearTimeout(focusRingTimerRef.current);
+    focusRingTimerRef.current = window.setTimeout(() => setFocusRing(null), 850);
+    void triggerCameraFocus({ x: nx, y: ny });
+  };
+
   const startCameraScanner = async () => {
     setStatusNote(null);
     setCameraActive(true);
@@ -388,37 +565,82 @@ export function BillScannerModal({
         return;
       }
 
-      const constraints: MediaStreamConstraints = {
-        video: {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 1920, min: 1280 },
-          height: { ideal: 1080, min: 720 },
-          advanced: [{ focusMode: "continuous" } as unknown as MediaTrackConstraintSet],
-        },
-        audio: false,
-      };
-
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 2560, min: 1280 },
+            height: { ideal: 1440, min: 720 },
+            advanced: [{ focusMode: "continuous" } as unknown as MediaTrackConstraintSet],
+          },
+          audio: false,
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+          },
+          audio: false,
+        });
+      }
       streamRef.current = stream;
       videoRef.current.srcObject = stream;
       await videoRef.current.play();
 
       const track = stream.getVideoTracks()[0];
-      const caps = track?.getCapabilities?.() as { torch?: boolean } | undefined;
+      const caps = track?.getCapabilities?.() as
+        | {
+            torch?: boolean;
+            focusMode?: string[];
+            zoom?: { min: number; max: number; step?: number };
+          }
+        | undefined;
       setTorchSupported(Boolean(caps?.torch));
+
+      if (caps?.focusMode?.includes("continuous")) {
+        try {
+          await track.applyConstraints({
+            advanced: [{ focusMode: "continuous" } as unknown as MediaTrackConstraintSet],
+          });
+        } catch {
+          // ignore
+        }
+      }
+
+      // Auto-engage gentle 1.8x hardware macro zoom on phone rear cameras so small barcodes
+      // stay comfortably outside the lens minimum focus distance while filling the reticle.
+      if (caps?.zoom && caps.zoom.max >= 1.5) {
+        const defaultZoom = caps.zoom.max >= 2 ? 1.8 : Math.min(caps.zoom.max, 1.5);
+        zoomCapsRef.current = {
+          min: caps.zoom.min ?? 1,
+          max: caps.zoom.max,
+          hwSupported: true,
+        };
+        setHwZoomSupported(true);
+        await applyCameraZoom(defaultZoom);
+      } else {
+        zoomCapsRef.current = { min: 1, max: 3, hwSupported: false };
+        setHwZoomSupported(false);
+        setZoomLevel(1);
+        zoomRef.current = 1;
+      }
+
+      lastDecodeAtRef.current = Date.now();
+      let lastRefocusKickAt = Date.now();
 
       // Continuous subtle scanning pulse so shopkeeper hears scanner is active
       pulseTimerRef.current = window.setInterval(() => {
         playScanningPulse(soundMuted);
       }, 1250);
 
-      // ZXing-C++ WebAssembly BarcodeDetector (instant on Android, iOS, Windows, macOS)
-      // Alternates raw center-ROI crop and high-contrast grayscale crop to beat plastic glare
-      const detector = new BarcodeDetector({
-        formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "qr_code"],
-      });
+      // Multi-stage ZXing-C++ WASM scanner tuned for both full barcodes and tiny blurred lines
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const macroCanvas = document.createElement("canvas");
+      const macroCtx = macroCanvas.getContext("2d", { willReadFrequently: true });
       let busy = false;
       let frameTick = 0;
 
@@ -430,37 +652,93 @@ export function BillScannerModal({
         if (!vw || !vh) return;
         busy = true;
         frameTick += 1;
+        const swZoom = !zoomCapsRef.current.hwSupported ? zoomRef.current : 1;
+
         try {
-          if (ctx) {
-            const cropW = Math.round(vw * 0.82);
-            const cropH = Math.round(vh * 0.65);
+          const mode = frameTick % 4;
+          if ((mode === 1 || mode === 2) && macroCtx) {
+            // Tight macro strip upscaled + 1D horizontally sharpened to separate 3+ close lines
+            const cropW = Math.max(120, Math.round((vw * 0.48) / swZoom));
+            const cropH = Math.max(80, Math.round((vh * 0.28) / swZoom));
             const sx = Math.round((vw - cropW) / 2);
             const sy = Math.round((vh - cropH) / 2);
-            const targetW = Math.min(960, cropW);
+            const targetW = Math.min(1080, Math.max(760, Math.round(cropW * 1.85)));
+            const targetH = Math.round((cropH / cropW) * targetW);
+            if (macroCanvas.width !== targetW || macroCanvas.height !== targetH) {
+              macroCanvas.width = targetW;
+              macroCanvas.height = targetH;
+            }
+            macroCtx.imageSmoothingEnabled = true;
+            macroCtx.imageSmoothingQuality = "high";
+            macroCtx.filter = "none";
+            macroCtx.drawImage(vid, sx, sy, cropW, cropH, 0, 0, targetW, targetH);
+            const imgData = macroCtx.getImageData(0, 0, targetW, targetH);
+            enhanceBarcodeStrip(imgData);
+
+            const results = await readBarcodes(imgData, {
+              formats: RETAIL_CHECKSUM_FORMATS,
+              tryHarder: true,
+              tryRotate: true,
+              tryInvert: true,
+              tryDownscale: false,
+              binarizer: mode === 1 ? "GlobalHistogram" : "LocalAverage",
+              minLineCount: 1,
+              maxNumberOfSymbols: 1,
+            });
+            const hit = results.find((r) => r.isValid && r.text);
+            if (hit) {
+              lastDecodeAtRef.current = Date.now();
+              handleBarcodeDetected(hit.text, true);
+              return;
+            }
+          } else if (ctx) {
+            // Full native resolution ROI (normal + anti-glare pass)
+            const wFrac = mode === 0 ? 0.84 : 0.72;
+            const hFrac = mode === 0 ? 0.62 : 0.48;
+            const cropW = Math.max(160, Math.round((vw * wFrac) / swZoom));
+            const cropH = Math.max(120, Math.round((vh * hFrac) / swZoom));
+            const sx = Math.round((vw - cropW) / 2);
+            const sy = Math.round((vh - cropH) / 2);
+            const targetW = Math.min(1440, cropW);
             const targetH = Math.round((cropH / cropW) * targetW);
             if (canvas.width !== targetW || canvas.height !== targetH) {
               canvas.width = targetW;
               canvas.height = targetH;
             }
-            ctx.filter = frameTick % 2 === 0 ? "contrast(1.65) grayscale(1)" : "none";
+            ctx.filter = mode === 3 ? "contrast(1.8) brightness(1.04) grayscale(1)" : "none";
             ctx.drawImage(vid, sx, sy, cropW, cropH, 0, 0, targetW, targetH);
-            const found = await detector.detect(canvas);
-            if (found.length > 0 && found[0].rawValue) {
-              handleBarcodeDetected(found[0].rawValue, true);
+            const imgData = ctx.getImageData(0, 0, targetW, targetH);
+
+            const results = await readBarcodes(imgData, {
+              formats: ALL_POS_FORMATS,
+              tryHarder: true,
+              tryRotate: true,
+              tryInvert: true,
+              tryDownscale: true,
+              binarizer: "LocalAverage",
+              minLineCount: 2,
+              maxNumberOfSymbols: 1,
+            });
+            const hit = results.find((r) => r.isValid && r.text);
+            if (hit) {
+              lastDecodeAtRef.current = Date.now();
+              handleBarcodeDetected(hit.text, true);
               return;
             }
-          } else {
-            const found = await detector.detect(vid);
-            if (found.length > 0 && found[0].rawValue) {
-              handleBarcodeDetected(found[0].rawValue, true);
-            }
+          }
+
+          // Auto-kick phone lens autofocus if 3.2s elapse without a lock
+          const now = Date.now();
+          if (now - lastDecodeAtRef.current > 3200 && now - lastRefocusKickAt > 3600) {
+            lastRefocusKickAt = now;
+            void triggerCameraFocus({ x: 0.5, y: 0.5 });
           }
         } catch {
           // ignore transient frame error
         } finally {
           busy = false;
         }
-      }, 65);
+      }, 55);
     } catch {
       stopCamera();
       playScanError(soundMuted);
@@ -626,78 +904,95 @@ export function BillScannerModal({
     }
   };
 
-  if (!open) return null;
-
   const cartTotal = cart.reduce((acc, l) => acc + l.quantity * l.unitPrice, 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/45 backdrop-blur-sm sm:p-4">
-      <div className="w-full h-[92vh] sm:h-auto sm:max-h-[88vh] sm:max-w-xl bg-paper-elevated border border-rule-strong rounded-t-2xl sm:rounded-2xl shadow-dock flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-rule flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-vermilion" />
-            <h2 className="text-sm font-semibold text-ink">POS Barcode &amp; AI Bill Scanner</h2>
-          </div>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setSoundMuted((m) => !m)}
-              className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-subtle"
-              title={soundMuted ? "Unmute POS sound effects" : "Mute POS sound effects"}
-            >
-              {soundMuted ? <VolumeX className="w-4 h-4 text-crimson" /> : <Volume2 className="w-4 h-4 text-sage" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                stopCamera();
-                onClose();
-              }}
-              className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-subtle"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+    <AppleSheetModal
+      open={open}
+      onClose={() => {
+        stopCamera();
+        onClose();
+      }}
+      variant="adaptive"
+      maxWidthClass="sm:max-w-xl"
+      ariaLabel="POS Barcode & AI Bill Scanner"
+    >
+      {/* Header */}
+      <div className="px-4 sm:px-5 py-3.5 border-b border-rule/80 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-vermilion" />
+          <h2 className="type-title-3 text-ink">POS Barcode &amp; AI Bill Scanner</h2>
         </div>
-
-        {/* Top Tabs */}
-        <div className="px-4 sm:px-5 flex gap-3 border-b border-rule bg-paper-subtle shrink-0">
-          <button
-            type="button"
-            onClick={() => setTab("pos")}
-            className={`px-2 py-2.5 text-xs font-medium border-b-2 transition-colors ${
-              tab === "pos"
-                ? "border-vermilion text-ink"
-                : "border-transparent text-ink-muted hover:text-ink"
-            }`}
+        <div className="flex items-center gap-1">
+          <AppleButton
+            variant="ghost"
+            size="icon"
+            hitPadding
+            onClick={() => {
+              triggerHaptic("selection");
+              setSoundMuted((m) => !m);
+            }}
+            title={soundMuted ? "Unmute POS sound effects" : "Mute POS sound effects"}
+            aria-label={soundMuted ? "Unmute POS sound effects" : "Mute POS sound effects"}
           >
-            <span className="inline-flex items-center gap-1.5">
-              <QrCode className="w-3.5 h-3.5" />
-              Barcode POS &amp; Add
-            </span>
-          </button>
-          <button
-            type="button"
+            {soundMuted ? <VolumeX className="w-4 h-4 text-crimson" /> : <Volume2 className="w-4 h-4 text-sage" />}
+          </AppleButton>
+          <AppleButton
+            variant="ghost"
+            size="icon"
+            hitPadding
             onClick={() => {
               stopCamera();
-              setTab("invoice");
+              onClose();
             }}
-            className={`px-2 py-2.5 text-xs font-medium border-b-2 transition-colors ${
-              tab === "invoice"
-                ? "border-vermilion text-ink"
-                : "border-transparent text-ink-muted hover:text-ink"
-            }`}
+            aria-label="Close scanner"
           >
-            <span className="inline-flex items-center gap-1.5">
-              <Camera className="w-3.5 h-3.5" />
-              Supplier Bill OCR
-            </span>
-          </button>
+            <X className="w-4 h-4" />
+          </AppleButton>
         </div>
+      </div>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+      {/* Top Tabs */}
+      <div className="px-4 sm:px-5 flex gap-3 border-b border-rule/80 bg-paper-subtle/60 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic("selection");
+            setTab("pos");
+          }}
+          className={`px-2 py-2.5 text-xs font-medium border-b-2 apple-pressable apple-focus-ring transition-colors ${
+            tab === "pos"
+              ? "border-vermilion text-ink"
+              : "border-transparent text-ink-muted hover:text-ink"
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <QrCode className="w-3.5 h-3.5" />
+            Barcode POS &amp; Add
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic("selection");
+            stopCamera();
+            setTab("invoice");
+          }}
+          className={`px-2 py-2.5 text-xs font-medium border-b-2 apple-pressable apple-focus-ring transition-colors ${
+            tab === "invoice"
+              ? "border-vermilion text-ink"
+              : "border-transparent text-ink-muted hover:text-ink"
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Camera className="w-3.5 h-3.5" />
+            Supplier Bill OCR
+          </span>
+        </button>
+      </div>
+
+      {/* Body */}
+      <div className="p-4 sm:p-5 space-y-4">
           {tab === "pos" ? (
             <>
               <div className="flex items-center justify-between gap-2">
@@ -772,12 +1067,20 @@ export function BillScannerModal({
                 )}
               </form>
 
-              {/* Camera Preview with Kinetic Lock-On Reticle */}
+              {/* Camera Preview with Kinetic Lock-On Reticle, Macro Zoom & Tap-to-Focus */}
               {cameraActive && (
-                <div className="relative rounded-2xl overflow-hidden border border-rule-strong bg-black">
+                <div
+                  onClick={handleViewfinderTap}
+                  className="relative rounded-2xl overflow-hidden border border-rule-strong bg-black cursor-crosshair select-none"
+                >
                   <video
                     ref={videoRef}
-                    className="w-full h-56 sm:h-60 object-cover"
+                    style={
+                      !hwZoomSupported && zoomLevel > 1
+                        ? { transform: `scale(${zoomLevel})` }
+                        : undefined
+                    }
+                    className="w-full h-56 sm:h-60 object-cover transition-transform duration-200"
                     muted
                     playsInline
                   />
@@ -785,74 +1088,161 @@ export function BillScannerModal({
                   {/* Subtle dark vignette around target zone */}
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/45" />
 
-                  {/* Kinetic 4-Corner Reticle (Breathes while scanning, snaps tight emerald when locked) */}
+                  {/* Tap-to-Focus Precision Aperture Indicator */}
+                  {focusRing && (
+                    <div
+                      style={{ left: `${focusRing.xPct}%`, top: `${focusRing.yPct}%` }}
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
+                    >
+                      <span className="w-10 h-10 rounded-full border border-white/90 animate-cue-iris-lock" />
+                      <span className="absolute w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)]" />
+                    </div>
+                  )}
+
+                  {/* Precision Optical Caliper Reticle (Stops immediately on barcode lock) */}
                   <div
-                    className={`pointer-events-none absolute inset-6 sm:inset-x-14 sm:inset-y-7 transition-all duration-200 ${
-                      scanLockedLabel ? "scale-90" : "animate-cue-reticle"
+                    className={`pointer-events-none absolute inset-6 sm:inset-x-14 sm:inset-y-7 transition-all duration-300 ease-out ${
+                      scanLockedLabel ? "scale-[0.94]" : "animate-cue-reticle"
                     }`}
                   >
                     <span
-                      className={`absolute top-0 left-0 w-6 h-6 border-t-[3px] border-l-[3px] rounded-tl-lg transition-colors duration-150 ${
-                        scanLockedLabel ? "border-emerald-400" : "border-white/90"
+                      className={`absolute top-0 left-0 w-4 h-4 border-t-[1.5px] border-l-[1.5px] rounded-tl-md transition-colors duration-200 ${
+                        scanLockedLabel ? "border-emerald-400" : "border-white/85"
                       }`}
                     />
                     <span
-                      className={`absolute top-0 right-0 w-6 h-6 border-t-[3px] border-r-[3px] rounded-tr-lg transition-colors duration-150 ${
-                        scanLockedLabel ? "border-emerald-400" : "border-white/90"
+                      className={`absolute top-0 right-0 w-4 h-4 border-t-[1.5px] border-r-[1.5px] rounded-tr-md transition-colors duration-200 ${
+                        scanLockedLabel ? "border-emerald-400" : "border-white/85"
                       }`}
                     />
                     <span
-                      className={`absolute bottom-0 left-0 w-6 h-6 border-b-[3px] border-l-[3px] rounded-bl-lg transition-colors duration-150 ${
-                        scanLockedLabel ? "border-emerald-400" : "border-white/90"
+                      className={`absolute bottom-0 left-0 w-4 h-4 border-b-[1.5px] border-l-[1.5px] rounded-bl-md transition-colors duration-200 ${
+                        scanLockedLabel ? "border-emerald-400" : "border-white/85"
                       }`}
                     />
                     <span
-                      className={`absolute bottom-0 right-0 w-6 h-6 border-b-[3px] border-r-[3px] rounded-br-lg transition-colors duration-150 ${
-                        scanLockedLabel ? "border-emerald-400" : "border-white/90"
+                      className={`absolute bottom-0 right-0 w-4 h-4 border-b-[1.5px] border-r-[1.5px] rounded-br-md transition-colors duration-200 ${
+                        scanLockedLabel ? "border-emerald-400" : "border-white/85"
                       }`}
                     />
 
-                    {/* Curved Prism Wave Sweep — STOPS immediately when scanLockedLabel is active */}
+                    {/* Side Caliper Alignment Notches */}
+                    <span
+                      className={`absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-[1px] transition-colors duration-200 ${
+                        scanLockedLabel ? "bg-emerald-400" : "bg-white/60"
+                      }`}
+                    />
+                    <span
+                      className={`absolute right-0 top-1/2 -translate-y-1/2 w-1.5 h-[1px] transition-colors duration-200 ${
+                        scanLockedLabel ? "bg-emerald-400" : "bg-white/60"
+                      }`}
+                    />
+
+                    {/* Optical Thread + Gliding Photon Bead & Harmonic Bar Ticks — STOPS on lock */}
                     {!scanLockedLabel && (
-                      <div className="absolute inset-0 overflow-hidden rounded-lg">
-                        <div className="w-full h-12 bg-gradient-to-b from-transparent via-vermilion/45 to-emerald-400/25 blur-[2px] animate-cue-sweep rounded-full" />
+                      <div className="absolute inset-x-3 top-1/2 -translate-y-1/2 flex items-center justify-center">
+                        {/* Crystal-thin 1px alignment thread (never obscures thin barcode lines) */}
+                        <div className="w-full h-[1px] bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+
+                        {/* Travelling luminous photon aperture (symmetrical comet for bidirectional glide) */}
+                        <div className="absolute top-1/2 -translate-y-1/2 w-14 h-[2px] animate-cue-photon">
+                          <div className="w-full h-full rounded-full bg-gradient-to-r from-transparent via-vermilion to-transparent shadow-[0_0_10px_rgba(232,93,58,0.8)]" />
+                          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_8px_#fff]" />
+                        </div>
+
+                        {/* Subtle harmonic micro-bars sampling in center */}
+                        <div className="absolute flex items-center gap-[5px]">
+                          {[0, 1, 2, 3, 4, 5, 6].map((idx) => (
+                            <span
+                              key={idx}
+                              style={{ animationDelay: `${idx * 110}ms` }}
+                              className={`w-[1px] rounded-full bg-white/80 animate-cue-bar-harmonic ${
+                                idx % 2 === 0 ? "h-2.5" : "h-3.5"
+                              }`}
+                            />
+                          ))}
+                        </div>
                       </div>
                     )}
 
-                    {/* Lock-On Shockwave & Floating Item Pill */}
+                    {/* Clean Radial Iris Lock & Frosted Glass Confirmation Pill */}
                     {scanLockedLabel && (
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="absolute w-24 h-24 rounded-full border-2 border-emerald-400/80 animate-ping" />
-                        <div className="relative px-3.5 py-1.5 rounded-full bg-emerald-500 text-white text-xs font-semibold shadow-lg inline-flex items-center gap-1.5">
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
-                          <span>LOCKED · {scanLockedLabel}</span>
+                        <div className="absolute inset-x-6 inset-y-4 rounded-xl border border-emerald-400/80 animate-cue-iris-lock" />
+                        <div className="relative px-3.5 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-emerald-400/45 text-white text-xs font-medium shadow-xl inline-flex items-center gap-2">
+                          <span className="w-4 h-4 rounded-full bg-emerald-500 text-white inline-flex items-center justify-center">
+                            <Check className="w-2.5 h-2.5 stroke-[3]" />
+                          </span>
+                          <span className="tracking-tight">{scanLockedLabel}</span>
                         </div>
                       </div>
                     )}
                   </div>
 
-                  {torchSupported && (
+                  {/* Top-Left Macro Zoom Pills (lets lens stay back in crisp focus for tiny barcodes) */}
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute top-2.5 left-2.5 flex items-center gap-1 bg-black/60 backdrop-blur-sm border border-white/15 rounded-full p-0.5"
+                  >
+                    {[1, 1.8, 2.8].map((z) => {
+                      const active = Math.abs(zoomLevel - z) < 0.25;
+                      return (
+                        <button
+                          key={z}
+                          type="button"
+                          onClick={() => void applyCameraZoom(z)}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-medium transition-colors ${
+                            active
+                              ? "bg-vermilion text-white"
+                              : "text-white/80 hover:text-white"
+                          }`}
+                          title={z === 1 ? "Standard 1x" : `Macro ${z}x for tiny barcodes`}
+                        >
+                          {z === 1 ? "1x" : `${z}x`}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Top-Right Refocus & Torch Controls */}
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute top-2.5 right-2.5 flex items-center gap-1.5"
+                  >
                     <button
                       type="button"
-                      onClick={toggleTorch}
-                      className={`absolute top-2.5 right-2.5 p-2 rounded-full border ${
-                        torchOn
-                          ? "bg-ochre text-white border-ochre"
-                          : "bg-black/60 text-white border-white/20"
-                      }`}
-                      title="Toggle Flashlight"
+                      onClick={() => void triggerCameraFocus({ x: 0.5, y: 0.5 })}
+                      className="p-2 rounded-full border bg-black/60 text-white border-white/20 hover:bg-black/80"
+                      title="Refocus center"
                     >
-                      <Flashlight className="w-4 h-4" />
+                      <Focus className="w-4 h-4" />
                     </button>
-                  )}
+                    {torchSupported && (
+                      <button
+                        type="button"
+                        onClick={toggleTorch}
+                        className={`p-2 rounded-full border ${
+                          torchOn
+                            ? "bg-ochre text-white border-ochre"
+                            : "bg-black/60 text-white border-white/20"
+                        }`}
+                        title="Toggle Flashlight"
+                      >
+                        <Flashlight className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+
                   <span
-                    className={`absolute bottom-2 left-3 text-[10px] font-mono px-2.5 py-0.5 rounded-full backdrop-blur-sm ${
+                    className={`pointer-events-none absolute bottom-2 left-3 text-[10px] font-mono px-2.5 py-0.5 rounded-full backdrop-blur-sm ${
                       scanLockedLabel
                         ? "bg-emerald-500/90 text-white"
                         : "bg-black/60 text-white/90"
                     }`}
                   >
-                    {scanLockedLabel ? "Captured — Scan next item" : "Listening for barcode..."}
+                    {scanLockedLabel
+                      ? "Captured — Scan next item"
+                      : "Hold back slightly + use 1.8x/2.8x or tap to focus"}
                   </span>
                 </div>
               )}
@@ -1178,7 +1568,7 @@ export function BillScannerModal({
                     type="button"
                     onClick={handleReceiveAll}
                     disabled={receiving}
-                    className="w-full py-2.5 px-4 rounded-xl bg-sage text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90"
+                    className="w-full py-2.5 px-4 rounded-[0.75rem] bg-sage text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 apple-pressable apple-focus-ring"
                   >
                     {receiving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                     Confirm &amp; Receive All into Stock
@@ -1187,8 +1577,7 @@ export function BillScannerModal({
               )}
             </>
           )}
-        </div>
       </div>
-    </div>
+    </AppleSheetModal>
   );
 }
