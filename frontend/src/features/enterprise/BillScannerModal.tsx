@@ -29,6 +29,8 @@ import {
   type ScannedBillItem,
 } from "@/lib/api";
 import { formatINR } from "@/lib/format";
+import { triggerHaptic } from "@/lib/applePhysics";
+import { AppleButton, AppleSheetModal } from "@/components/ui/LedgerPrimitives";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import type { BaseUnit, Product } from "@/types/cue";
 
@@ -902,78 +904,95 @@ export function BillScannerModal({
     }
   };
 
-  if (!open) return null;
-
   const cartTotal = cart.reduce((acc, l) => acc + l.quantity * l.unitPrice, 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/45 backdrop-blur-sm sm:p-4">
-      <div className="w-full h-[92vh] sm:h-auto sm:max-h-[88vh] sm:max-w-xl bg-paper-elevated border border-rule-strong rounded-t-2xl sm:rounded-2xl shadow-dock flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-rule flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-vermilion" />
-            <h2 className="text-sm font-semibold text-ink">POS Barcode &amp; AI Bill Scanner</h2>
-          </div>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setSoundMuted((m) => !m)}
-              className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-subtle"
-              title={soundMuted ? "Unmute POS sound effects" : "Mute POS sound effects"}
-            >
-              {soundMuted ? <VolumeX className="w-4 h-4 text-crimson" /> : <Volume2 className="w-4 h-4 text-sage" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                stopCamera();
-                onClose();
-              }}
-              className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-subtle"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+    <AppleSheetModal
+      open={open}
+      onClose={() => {
+        stopCamera();
+        onClose();
+      }}
+      variant="adaptive"
+      maxWidthClass="sm:max-w-xl"
+      ariaLabel="POS Barcode & AI Bill Scanner"
+    >
+      {/* Header */}
+      <div className="px-4 sm:px-5 py-3.5 border-b border-rule/80 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-vermilion" />
+          <h2 className="type-title-3 text-ink">POS Barcode &amp; AI Bill Scanner</h2>
         </div>
-
-        {/* Top Tabs */}
-        <div className="px-4 sm:px-5 flex gap-3 border-b border-rule bg-paper-subtle shrink-0">
-          <button
-            type="button"
-            onClick={() => setTab("pos")}
-            className={`px-2 py-2.5 text-xs font-medium border-b-2 transition-colors ${
-              tab === "pos"
-                ? "border-vermilion text-ink"
-                : "border-transparent text-ink-muted hover:text-ink"
-            }`}
+        <div className="flex items-center gap-1">
+          <AppleButton
+            variant="ghost"
+            size="icon"
+            hitPadding
+            onClick={() => {
+              triggerHaptic("selection");
+              setSoundMuted((m) => !m);
+            }}
+            title={soundMuted ? "Unmute POS sound effects" : "Mute POS sound effects"}
+            aria-label={soundMuted ? "Unmute POS sound effects" : "Mute POS sound effects"}
           >
-            <span className="inline-flex items-center gap-1.5">
-              <QrCode className="w-3.5 h-3.5" />
-              Barcode POS &amp; Add
-            </span>
-          </button>
-          <button
-            type="button"
+            {soundMuted ? <VolumeX className="w-4 h-4 text-crimson" /> : <Volume2 className="w-4 h-4 text-sage" />}
+          </AppleButton>
+          <AppleButton
+            variant="ghost"
+            size="icon"
+            hitPadding
             onClick={() => {
               stopCamera();
-              setTab("invoice");
+              onClose();
             }}
-            className={`px-2 py-2.5 text-xs font-medium border-b-2 transition-colors ${
-              tab === "invoice"
-                ? "border-vermilion text-ink"
-                : "border-transparent text-ink-muted hover:text-ink"
-            }`}
+            aria-label="Close scanner"
           >
-            <span className="inline-flex items-center gap-1.5">
-              <Camera className="w-3.5 h-3.5" />
-              Supplier Bill OCR
-            </span>
-          </button>
+            <X className="w-4 h-4" />
+          </AppleButton>
         </div>
+      </div>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+      {/* Top Tabs */}
+      <div className="px-4 sm:px-5 flex gap-3 border-b border-rule/80 bg-paper-subtle/60 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic("selection");
+            setTab("pos");
+          }}
+          className={`px-2 py-2.5 text-xs font-medium border-b-2 apple-pressable apple-focus-ring transition-colors ${
+            tab === "pos"
+              ? "border-vermilion text-ink"
+              : "border-transparent text-ink-muted hover:text-ink"
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <QrCode className="w-3.5 h-3.5" />
+            Barcode POS &amp; Add
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic("selection");
+            stopCamera();
+            setTab("invoice");
+          }}
+          className={`px-2 py-2.5 text-xs font-medium border-b-2 apple-pressable apple-focus-ring transition-colors ${
+            tab === "invoice"
+              ? "border-vermilion text-ink"
+              : "border-transparent text-ink-muted hover:text-ink"
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Camera className="w-3.5 h-3.5" />
+            Supplier Bill OCR
+          </span>
+        </button>
+      </div>
+
+      {/* Body */}
+      <div className="p-4 sm:p-5 space-y-4">
           {tab === "pos" ? (
             <>
               <div className="flex items-center justify-between gap-2">
@@ -1549,7 +1568,7 @@ export function BillScannerModal({
                     type="button"
                     onClick={handleReceiveAll}
                     disabled={receiving}
-                    className="w-full py-2.5 px-4 rounded-xl bg-sage text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90"
+                    className="w-full py-2.5 px-4 rounded-[0.75rem] bg-sage text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 apple-pressable apple-focus-ring"
                   >
                     {receiving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                     Confirm &amp; Receive All into Stock
@@ -1558,8 +1577,7 @@ export function BillScannerModal({
               )}
             </>
           )}
-        </div>
       </div>
-    </div>
+    </AppleSheetModal>
   );
 }

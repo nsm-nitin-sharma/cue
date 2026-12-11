@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { RotateCcw, ShieldCheck, ShieldAlert, Clock, History, FileDown, CheckCircle2 } from "lucide-react";
 import { formatINR, formatShortOp } from "@/lib/format";
 import { exportReceiptSlipAsPdf } from "@/lib/pdfBill";
+import { triggerHaptic } from "@/lib/applePhysics";
 import { StatusPill } from "@/components/ui/LedgerPrimitives";
 import type { ReceiptSlip } from "@/types/cue";
 
@@ -23,7 +24,7 @@ function ShelfMeter({ after }: { after: number }) {
         <span
           key={idx}
           className={`w-[5px] h-2.5 rounded-[2px] ${
-            idx < filled ? "bg-[#181614]" : "bg-[#E6E1D6]"
+            idx < filled ? "bg-ink" : "bg-rule"
           }`}
         />
       ))}
@@ -113,16 +114,16 @@ export function ReceiptSlipCard({
     if (isReadOnlyQuery) {
       return (
         <div className="mt-2.5 max-w-2xl animate-slip-in">
-          <div className="rounded-xl bg-white border border-[#E6E1D6] px-4 py-3 shadow-[0_1px_2px_rgba(24,22,20,0.03)] flex flex-wrap items-center justify-between gap-4">
+          <div className="rounded-[1rem] apple-material-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
             <div className="flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-4 gap-3">
               {cells.map((cell, idx) => (
                 <div key={idx} className="min-w-0">
-                  <p className="text-[10px] font-mono uppercase tracking-wider text-[#9C958B] truncate">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted truncate">
                     {cell.label}
                   </p>
                   <p
-                    className={`text-sm font-semibold tabular-nums mt-0.5 truncate ${
-                      /collected|revenue|paid/i.test(cell.label) ? "text-[#1F8248]" : "text-[#181614]"
+                    className={`type-callout font-semibold tabular-nums mt-0.5 truncate ${
+                      /collected|revenue|paid/i.test(cell.label) ? "text-sage" : "text-ink"
                     }`}
                   >
                     {cell.value}
@@ -131,8 +132,8 @@ export function ReceiptSlipCard({
               ))}
               {receipt.amountINR !== undefined && cells.length < 4 && (
                 <div>
-                  <p className="text-[10px] font-mono uppercase tracking-wider text-[#9C958B]">NET</p>
-                  <p className="text-sm font-semibold tabular-nums text-[#181614] mt-0.5">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">NET</p>
+                  <p className="type-callout font-semibold type-metric text-ink mt-0.5">
                     {formatINR(receipt.amountINR)}
                   </p>
                 </div>
@@ -141,16 +142,19 @@ export function ReceiptSlipCard({
             {receipt.kind !== "blocked" && (
               <button
                 type="button"
-                onClick={() => exportReceiptSlipAsPdf(receipt, { name: storeName, city: storeCity })}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2DDD0] bg-white hover:border-[#181614] text-xs font-medium text-[#181614] transition-colors shrink-0"
+                onClick={() => {
+                  triggerHaptic("selection");
+                  exportReceiptSlipAsPdf(receipt, { name: storeName, city: storeCity });
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[0.625rem] apple-material-pill apple-pressable apple-hit-target apple-focus-ring text-xs font-medium text-ink shrink-0"
                 title="Print / Save Summary PDF"
               >
-                <FileDown className="w-3.5 h-3.5 text-[#7D766D]" />
+                <FileDown className="w-3.5 h-3.5 text-ink-secondary" />
                 PDF
               </button>
             )}
           </div>
-          <p className="mt-1.5 text-[11px] font-mono text-[#9C958B] px-1">
+          <p className="mt-1.5 text-[11px] font-mono text-ink-muted px-1">
             {formatShortOp(receipt.operationId)} · read-only summary
           </p>
         </div>
@@ -158,38 +162,26 @@ export function ReceiptSlipCard({
     }
 
     return (
-      <div className="mt-2.5 max-w-2xl rounded-xl bg-white border border-[#E6E1D6] shadow-[0_1px_2px_rgba(24,22,20,0.04)] overflow-hidden animate-slip-in">
+      <div className="receipt-slip mt-2.5 max-w-2xl rounded-[1rem] apple-material-card overflow-hidden animate-slip-in">
         {/* Header */}
-        <div className="px-4 py-2.5 border-b border-[#F1EDE4] flex items-center justify-between gap-2">
+        <div className="px-4 py-2.5 border-b border-rule/80 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             {receipt.status === "blocked" ? (
-              <ShieldAlert className="w-4 h-4 text-[#C8372D] shrink-0" />
+              <ShieldAlert className="w-4 h-4 text-crimson shrink-0" />
             ) : receipt.status === "pending_sync" ? (
-              <Clock className="w-4 h-4 text-[#B47814] shrink-0" />
+              <Clock className="w-4 h-4 text-ochre shrink-0" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 text-[#1F8248] shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-sage shrink-0" />
             )}
             <div className="flex flex-wrap items-baseline gap-x-2 min-w-0">
-              <h4 className="text-[13px] font-semibold text-[#181614] tracking-tight truncate">
+              <h4 className="type-subheadline font-semibold text-ink tracking-tight truncate">
                 {receipt.title}
               </h4>
-              <span className="text-[11px] text-[#7D766D] truncate">{receipt.subtitle}</span>
+              <span className="text-[11px] text-ink-secondary truncate">{receipt.subtitle}</span>
             </div>
           </div>
 
-          <span
-            className={`shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wider ${
-              receipt.status === "blocked"
-                ? "bg-[#FDF2F2] text-[#C8372D]"
-                : receipt.status === "pending_sync" || receipt.status === "corrected"
-                  ? "bg-[#FEFBF2] text-[#B47814]"
-                  : receipt.status === "undone"
-                    ? "bg-[#F1EDE4] text-[#7D766D]"
-                    : "bg-[#EBF7F0] text-[#1F8248]"
-            }`}
-          >
-            {statusLabel}
-          </span>
+          <StatusPill tone={pillTone}>{statusLabel}</StatusPill>
         </div>
 
         {/* 4-column Ledger Metric Row */}
@@ -197,18 +189,18 @@ export function ReceiptSlipCard({
           <div className="px-4 py-3 grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
             {cells.map((cell, idx) => (
               <div key={idx} className="min-w-0">
-                <p className="text-[10px] font-mono uppercase tracking-wider text-[#9C958B] truncate">
+                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted truncate">
                   {cell.label}
                 </p>
                 {cell.shelfAfter !== undefined ? (
                   <div className="mt-1 flex items-center gap-1.5">
                     <ShelfMeter after={cell.shelfAfter} />
-                    <span className="text-[11px] font-mono font-medium text-[#5C564E] tabular-nums">
+                    <span className="text-[11px] font-mono font-medium text-ink-secondary tabular-nums">
                       {cell.value}
                     </span>
                   </div>
                 ) : (
-                  <p className="text-[13px] font-semibold text-[#181614] tabular-nums mt-0.5 truncate">
+                  <p className="type-subheadline font-semibold text-ink tabular-nums mt-0.5 truncate">
                     {cell.value}
                   </p>
                 )}
@@ -218,35 +210,41 @@ export function ReceiptSlipCard({
         )}
 
         {/* Footer */}
-        <div className="px-4 py-2.5 bg-[#FAF8F3] border-t border-[#F1EDE4] flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <div className="flex items-center gap-2 font-mono text-[#7D766D]">
+        <div className="px-4 py-2.5 bg-paper-subtle/60 border-t border-rule/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-2 font-mono text-ink-muted">
             <span>{formatShortOp(receipt.operationId)}</span>
             <span>·</span>
             <span>{receipt.transactionDate}</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {receipt.amountINR !== undefined && (
-              <span className="text-[15px] font-bold tabular-nums text-[#181614] mr-1">
+              <span className="text-[15px] font-mono font-bold type-metric text-ink mr-1">
                 {formatINR(receipt.amountINR)}
               </span>
             )}
             {receipt.kind !== "blocked" && (
               <button
                 type="button"
-                onClick={() => exportReceiptSlipAsPdf(receipt, { name: storeName, city: storeCity })}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E2DDD0] bg-white hover:border-[#181614] text-[#181614] font-medium transition-colors"
+                onClick={() => {
+                  triggerHaptic("selection");
+                  exportReceiptSlipAsPdf(receipt, { name: storeName, city: storeCity });
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[0.5rem] apple-material-pill apple-pressable apple-hit-target apple-focus-ring text-ink font-medium"
                 title="Print / Save Bill as PDF"
               >
-                <FileDown className="w-3 h-3 text-[#7D766D]" />
+                <FileDown className="w-3 h-3 text-ink-secondary" />
                 PDF
               </button>
             )}
             {receipt.auditTrail && receipt.auditTrail.length > 0 && (
               <button
                 type="button"
-                onClick={() => setShowAudit((v) => !v)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-transparent hover:border-[#E2DDD0] hover:bg-white text-[#5C564E] transition-colors"
+                onClick={() => {
+                  triggerHaptic("selection");
+                  setShowAudit((v) => !v);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-[0.5rem] hover:bg-paper-elevated text-ink-secondary apple-pressable apple-hit-target apple-focus-ring transition-colors"
               >
                 <History className="w-3 h-3" />
                 Audit ({receipt.auditTrail.length})
@@ -255,10 +253,13 @@ export function ReceiptSlipCard({
             {receipt.reversible && receipt.status === "saved" && (
               <button
                 type="button"
-                onClick={() => onUndo(receipt.operationId)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E2DDD0] bg-white hover:border-[#181614] text-[#181614] font-medium transition-colors"
+                onClick={() => {
+                  triggerHaptic("medium");
+                  onUndo(receipt.operationId);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[0.5rem] apple-material-pill apple-pressable apple-hit-target apple-focus-ring text-ink font-medium"
               >
-                <RotateCcw className="w-3 h-3 text-[#7D766D]" />
+                <RotateCcw className="w-3 h-3 text-ink-secondary" />
                 Reverse
               </button>
             )}
@@ -266,13 +267,13 @@ export function ReceiptSlipCard({
         </div>
 
         {showAudit && receipt.auditTrail && (
-          <div className="px-4 py-2 border-t border-[#F1EDE4] bg-white space-y-1 text-[11px] text-[#5C564E]">
+          <div className="px-4 py-2 border-t border-rule/80 bg-paper-elevated/70 space-y-1 text-[11px] text-ink-secondary">
             {receipt.auditTrail.map((a, i) => (
-              <div key={i} className="flex items-center justify-between font-mono">
-                <span>
+              <div key={i} className="flex items-center justify-between gap-2 font-mono">
+                <span className="truncate">
                   [{a.timestamp}] {a.action}
                 </span>
-                <span className="text-[#9C958B]">{a.summary}</span>
+                <span className="text-ink-muted truncate">{a.summary}</span>
               </div>
             ))}
           </div>
@@ -283,11 +284,11 @@ export function ReceiptSlipCard({
 
   return (
     <div
-      className="receipt-slip rounded-xl p-4 pl-5 mt-3 max-w-2xl animate-slip-in"
+      className="receipt-slip apple-material-card rounded-[1rem] p-4 pl-5 mt-3 max-w-2xl animate-slip-in"
       style={{ "--slip-accent": accentHex } as React.CSSProperties}
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             {receipt.status === "blocked" ? (
               <ShieldAlert className="w-3.5 h-3.5 text-crimson shrink-0" />
@@ -296,14 +297,16 @@ export function ReceiptSlipCard({
             ) : (
               <ShieldCheck className="w-3.5 h-3.5 text-sage shrink-0" />
             )}
-            <h4 className="text-[13px] font-semibold text-ink tracking-tight">
+            <h4 className="type-subheadline font-semibold text-ink tracking-tight truncate">
               {receipt.title}
             </h4>
           </div>
-          <p className="text-[11px] text-ink-muted mt-0.5">{receipt.subtitle}</p>
+          <p className="text-[11px] text-ink-muted mt-0.5 truncate">{receipt.subtitle}</p>
         </div>
 
-        <StatusPill tone={pillTone}>{statusLabel}</StatusPill>
+        <StatusPill tone={pillTone} className="shrink-0">
+          {statusLabel}
+        </StatusPill>
       </div>
 
       {receipt.lines.length > 0 && (
@@ -318,9 +321,9 @@ export function ReceiptSlipCard({
                     ? "text-ochre font-medium"
                     : "text-ink";
             return (
-              <div key={idx} className="flex items-center justify-between text-xs gap-4">
-                <span className="text-ink-secondary">{line.label}</span>
-                <span className={`font-mono tabular-nums ${valTone}`}>{line.value}</span>
+              <div key={idx} className="flex items-center justify-between text-xs gap-3">
+                <span className="text-ink-secondary truncate">{line.label}</span>
+                <span className={`font-mono tabular-nums shrink-0 ${valTone}`}>{line.value}</span>
               </div>
             );
           })}
@@ -328,40 +331,46 @@ export function ReceiptSlipCard({
       )}
 
       {receipt.amountINR !== undefined && (
-        <div className="mt-2.5 pt-2.5 border-t border-rule flex items-baseline justify-between">
+        <div className="mt-2.5 pt-2.5 border-t border-rule flex items-baseline justify-between gap-2">
           <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
             Net Amount
           </span>
-          <span className="text-base font-mono font-semibold tabular-nums text-ink">
+          <span className="text-base font-mono font-semibold type-metric text-ink">
             {formatINR(receipt.amountINR)}
           </span>
         </div>
       )}
 
-      <div className="mt-3 pt-2 border-t border-rule/60 flex items-center justify-between text-[11px] text-ink-muted">
+      <div className="mt-3 pt-2 border-t border-rule/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
         <div className="flex items-center gap-2 font-mono">
           <span>{formatShortOp(receipt.operationId)}</span>
           <span>·</span>
           <span>{receipt.transactionDate}</span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {receipt.kind !== "blocked" && (
             <button
               type="button"
-              onClick={() => exportReceiptSlipAsPdf(receipt, { name: storeName, city: storeCity })}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-rule hover:border-rule-strong hover:bg-paper-subtle text-ink-secondary hover:text-ink transition-colors"
+              onClick={() => {
+                triggerHaptic("selection");
+                exportReceiptSlipAsPdf(receipt, { name: storeName, city: storeCity });
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[0.5rem] apple-material-pill apple-pressable apple-hit-target apple-focus-ring text-ink font-medium"
               title="Print / Save Bill as PDF"
             >
-              <FileDown className="w-3 h-3" />
+              <FileDown className="w-3 h-3 text-ink-secondary" />
               PDF
             </button>
           )}
           {receipt.auditTrail && receipt.auditTrail.length > 0 && (
             <button
               type="button"
-              onClick={() => setShowAudit((v) => !v)}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-paper-subtle text-ink-secondary transition-colors"
+              onClick={() => {
+                triggerHaptic("selection");
+                setShowAudit((v) => !v);
+              }}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-[0.5rem] hover:bg-paper-subtle text-ink-secondary apple-pressable apple-hit-target apple-focus-ring transition-colors"
             >
               <History className="w-3 h-3" />
               Audit ({receipt.auditTrail.length})
@@ -370,10 +379,13 @@ export function ReceiptSlipCard({
           {receipt.reversible && receipt.status === "saved" && (
             <button
               type="button"
-              onClick={() => onUndo(receipt.operationId)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-rule hover:border-rule-strong hover:bg-paper-subtle text-ink-secondary hover:text-ink transition-colors"
+              onClick={() => {
+                triggerHaptic("medium");
+                onUndo(receipt.operationId);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[0.5rem] apple-material-pill apple-pressable apple-hit-target apple-focus-ring text-ink font-medium"
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw className="w-3 h-3 text-ink-secondary" />
               Reverse
             </button>
           )}
@@ -383,11 +395,11 @@ export function ReceiptSlipCard({
       {showAudit && receipt.auditTrail && (
         <div className="mt-2 pt-2 border-t border-rule space-y-1 text-[11px] text-ink-secondary">
           {receipt.auditTrail.map((a, i) => (
-            <div key={i} className="flex items-center justify-between font-mono">
-              <span>
+            <div key={i} className="flex items-center justify-between gap-2 font-mono">
+              <span className="truncate">
                 [{a.timestamp}] {a.action}
               </span>
-              <span className="text-ink-muted">{a.summary}</span>
+              <span className="text-ink-muted truncate">{a.summary}</span>
             </div>
           ))}
         </div>
