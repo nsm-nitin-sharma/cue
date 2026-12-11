@@ -112,7 +112,10 @@ export function CueWorkspaceShell({ initialPath = "/" }: { initialPath?: Primary
   };
 
   return (
-    <div onClickCapture={handleLinkCapture} className="h-screen overflow-hidden flex flex-col">
+    <div
+      onClickCapture={handleLinkCapture}
+      className="h-screen overflow-hidden flex flex-col bg-paper text-ink"
+    >
       <AppShell
         activeTabPath={activeTabPath}
         onNavigateTab={navigateTo}

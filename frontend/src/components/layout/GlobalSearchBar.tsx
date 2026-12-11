@@ -1,10 +1,18 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Search, Package, ReceiptText, Users, X, ArrowUpRight } from "lucide-react";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import { formatINR, formatShortOp } from "@/lib/format";
+import {
+  APPLE_SPRINGS,
+  computeAnchoredOrigin,
+  createSpringStepper,
+  prefersReducedMotion,
+  triggerHaptic,
+  type SpringStepper,
+} from "@/lib/applePhysics";
 import type { Customer, Product, Sale } from "@/types/cue";
 
 type SearchHit =
@@ -13,20 +21,68 @@ type SearchHit =
   | { kind: "customer"; id: string; customer: Customer; isSupplier: boolean };
 
 /**
- * Global search across inventory products, sales bills, and customers/suppliers.
+ * Global Spotlight-style search across inventory products, sales bills, and customers/suppliers.
  * Supports Ctrl/Cmd+K everywhere and '/' when outside the Voice Console page.
  */
 export function GlobalSearchBar() {
-  const router = useRouter();
   const pathname = usePathname();
   const { products, sales, customers, suppliers, setPrintableSale } = useCueWorkspace();
 
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerBoxRef = useRef<HTMLDivElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const progressRef = useRef(0);
+  const originRef = useRef("50% 0%");
+  const closingRef = useRef(false);
+
+  const renderPopoverTransform = useCallback(() => {
+    const el = popoverRef.current;
+    if (!el) return;
+    const p = progressRef.current;
+    if (prefersReducedMotion()) {
+      el.style.transform = "none";
+      el.style.opacity = String(Math.max(0, Math.min(1, p)));
+      return;
+    }
+    const inv = 1 - p;
+    const scale = 0.96 + 0.04 * p;
+    const ty = -6 * inv;
+    el.style.transformOrigin = originRef.current;
+    el.style.transform = `translate3d(0px, ${ty.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+    el.style.opacity = String(Math.max(0, Math.min(1, p * 1.15)));
+  }, []);
+
+  const springRef = useRef<SpringStepper | null>(null);
+  if (!springRef.current) {
+    springRef.current = createSpringStepper({
+      ...APPLE_SPRINGS.snappy,
+      initialValue: 0,
+      restDelta: 0.002,
+      restSpeed: 0.01,
+      onUpdate: (val) => {
+        progressRef.current = val;
+        renderPopoverTransform();
+      },
+      onComplete: (val) => {
+        if (val <= 0.005 && closingRef.current) {
+          setMounted(false);
+        }
+      },
+    });
+  }
+
+  useEffect(() => {
+    return () => {
+      springRef.current?.destroy();
+    };
+  }, []);
 
   const results = useMemo<{
     matchedProducts: Product[];
@@ -88,18 +144,61 @@ export function GlobalSearchBar() {
     return { matchedProducts, matchedSales, matchedContacts, flat };
   }, [customers, products, query, sales, suppliers]);
 
+  const hasQuery = query.trim().length > 0;
+  const showPopover = open && hasQuery;
+
+  useEffect(() => {
+    if (showPopover) {
+      closingRef.current = false;
+      setMounted(true);
+    } else if (mounted) {
+      closingRef.current = true;
+      if (prefersReducedMotion()) {
+        progressRef.current = 0;
+        renderPopoverTransform();
+        setMounted(false);
+        return;
+      }
+      springRef.current?.setTarget(0, {
+        ...APPLE_SPRINGS.snappy,
+        restDelta: 0.003,
+        restSpeed: 0.02,
+      });
+    }
+  }, [mounted, renderPopoverTransform, showPopover]);
+
+  useLayoutEffect(() => {
+    if (!mounted || !showPopover) return;
+    const anchored = computeAnchoredOrigin(triggerBoxRef.current, popoverRef.current);
+    originRef.current = anchored.transformOrigin || "50% 0%";
+
+    if (prefersReducedMotion()) {
+      progressRef.current = 1;
+      springRef.current?.jump(1, 0);
+      renderPopoverTransform();
+      return;
+    }
+
+    renderPopoverTransform();
+    springRef.current?.setTarget(1, {
+      ...APPLE_SPRINGS.snappy,
+      restDelta: 0.002,
+      restSpeed: 0.01,
+    });
+  }, [mounted, renderPopoverTransform, showPopover]);
+
   useEffect(() => {
     setActiveIdx(0);
   }, [query]);
 
   useEffect(() => {
-    const onPointerDown = (e: MouseEvent) => {
+    const onPointerDown = (e: PointerEvent) => {
       if (!containerRef.current?.contains(e.target as Node)) {
         setOpen(false);
       }
     };
-    window.addEventListener("mousedown", onPointerDown);
-    return () => window.removeEventListener("mousedown", onPointerDown);
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => window.removeEventListener("pointerdown", onPointerDown);
   }, []);
 
   useEffect(() => {
@@ -123,6 +222,7 @@ export function GlobalSearchBar() {
   }, [pathname]);
 
   const handleSelectHit = (hit: SearchHit) => {
+    triggerHaptic("selection");
     setOpen(false);
     setQuery("");
     if (hit.kind === "product") {
@@ -159,12 +259,14 @@ export function GlobalSearchBar() {
     }
   };
 
-  const hasQuery = query.trim().length > 0;
   const flatIndexOf = (id: string) => results.flat.findIndex((item) => item.id === id);
 
   return (
-    <div ref={containerRef} className="relative flex-1 max-w-[340px] min-w-0">
-      <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-paper border border-rule focus-within:border-rule-strong focus-within:bg-white transition-colors">
+    <div ref={containerRef} className="relative flex-1 max-w-[360px] min-w-0">
+      <div
+        ref={triggerBoxRef}
+        className="flex items-center gap-2 min-h-[2.25rem] sm:min-h-[2.375rem] px-3 py-1.5 rounded-full apple-material-pill focus-within:border-vermilion focus-within:ring-2 focus-within:ring-vermilion-ring transition-all"
+      >
         <Search className="w-3.5 h-3.5 text-ink-muted shrink-0" />
         <input
           ref={inputRef}
@@ -178,7 +280,9 @@ export function GlobalSearchBar() {
           onKeyDown={handleKeyDown}
           placeholder="Search item, bill, or customer..."
           aria-label="Search item, bill, or customer"
-          className="min-w-0 flex-1 bg-transparent text-xs text-ink placeholder:text-ink-muted focus:outline-none"
+          aria-expanded={showPopover}
+          aria-controls="global-spotlight-results"
+          className="min-w-0 flex-1 bg-transparent type-subheadline text-ink placeholder:text-ink-muted focus:outline-none"
         />
         {hasQuery ? (
           <button
@@ -187,61 +291,70 @@ export function GlobalSearchBar() {
               setQuery("");
               inputRef.current?.focus();
             }}
-            className="p-0.5 rounded text-ink-muted hover:text-ink"
+            className="apple-pressable apple-hit-target apple-focus-ring p-1 rounded-full text-ink-muted hover:text-ink hover:bg-paper-subtle/80"
             aria-label="Clear search"
           >
-            <X className="w-3 h-3" />
+            <X className="w-3.5 h-3.5" />
           </button>
         ) : (
-          <kbd className="hidden sm:inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-paper-elevated border border-rule text-[10px] font-mono text-ink-muted shrink-0">
+          <kbd className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-paper-subtle/90 border border-rule type-caption font-mono text-ink-muted shrink-0">
             /
           </kbd>
         )}
       </div>
 
-      {open && hasQuery && (
+      {mounted && (
         <div
+          id="global-spotlight-results"
+          ref={popoverRef}
           role="listbox"
-          className="absolute left-0 right-0 mt-1.5 rounded-2xl bg-paper-elevated border border-rule-strong shadow-dock overflow-hidden z-50 max-h-[380px] overflow-y-auto"
+          className="fixed inset-x-3 top-[4rem] sm:absolute sm:inset-x-auto sm:left-0 sm:right-0 sm:top-auto sm:mt-2 rounded-[1.125rem] apple-material-sheet overflow-hidden z-50 max-h-[min(70dvh,420px)] overflow-y-auto apple-scroll-fade-y"
+          style={{ willChange: "transform, opacity" }}
         >
           {results.flat.length === 0 ? (
-            <div className="px-4 py-6 text-center text-xs text-ink-muted">
+            <div className="px-4 py-6 text-center type-footnote text-ink-muted">
               No items, bills, or customers match &ldquo;{query.trim()}&rdquo;.
             </div>
           ) : (
-            <div className="p-2 space-y-2">
+            <div className="p-2.5 space-y-2.5">
               {results.matchedProducts.length > 0 && (
                 <div>
-                  <p className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  <p className="px-2.5 py-1 type-caption font-mono uppercase tracking-[0.06em] text-ink-muted apple-vibrancy-muted">
                     Inventory Items
                   </p>
                   <div className="space-y-0.5">
                     {results.matchedProducts.map((prod) => {
                       const idx = flatIndexOf(`p-${prod.id}`);
+                      const isActive = idx === activeIdx;
                       return (
                         <button
                           key={prod.id}
                           type="button"
+                          role="option"
+                          aria-selected={isActive}
+                          onMouseEnter={() => setActiveIdx(idx)}
                           onClick={() => handleSelectHit({ kind: "product", id: `p-${prod.id}`, product: prod })}
-                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left transition-colors ${
-                            idx === activeIdx ? "bg-paper-subtle" : "hover:bg-paper"
+                          className={`w-full min-h-[2.75rem] flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-[0.75rem] text-left apple-pressable apple-focus-ring ${
+                            isActive
+                              ? "bg-vermilion-soft/90 text-ink"
+                              : "hover:bg-paper-subtle/75 text-ink"
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="w-7 h-7 rounded-lg bg-vermilion-soft text-vermilion flex items-center justify-center shrink-0">
-                              <Package className="w-3.5 h-3.5" />
+                            <span className="w-8 h-8 rounded-[0.625rem] bg-vermilion-soft text-vermilion border border-vermilion/20 flex items-center justify-center shrink-0">
+                              <Package className="w-4 h-4" />
                             </span>
                             <div className="min-w-0">
-                              <p className="text-xs font-medium text-ink truncate">
+                              <p className="type-subheadline font-medium text-ink truncate">
                                 {prod.name}
                                 {prod.sizeLabel ? ` · ${prod.sizeLabel}` : ""}
                               </p>
-                              <p className="text-[10px] text-ink-muted truncate">
+                              <p className="type-caption text-ink-secondary truncate">
                                 {prod.stock} {prod.baseUnit} in stock · {prod.category}
                               </p>
                             </div>
                           </div>
-                          <span className="text-xs font-mono font-semibold text-ink shrink-0">
+                          <span className="type-subheadline font-mono font-semibold tabular-nums text-ink shrink-0">
                             {formatINR(prod.sellingPrice)}
                           </span>
                         </button>
@@ -253,12 +366,13 @@ export function GlobalSearchBar() {
 
               {results.matchedSales.length > 0 && (
                 <div>
-                  <p className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  <p className="px-2.5 py-1 type-caption font-mono uppercase tracking-[0.06em] text-ink-muted apple-vibrancy-muted">
                     Bills &amp; Sales
                   </p>
                   <div className="space-y-0.5">
                     {results.matchedSales.map((sale) => {
                       const idx = flatIndexOf(`s-${sale.id}`);
+                      const isActive = idx === activeIdx;
                       const summary =
                         sale.items.map((it) => `${it.quantity}× ${it.productName}`).join(", ") ||
                         "Recorded sale";
@@ -266,29 +380,34 @@ export function GlobalSearchBar() {
                         <button
                           key={sale.id}
                           type="button"
+                          role="option"
+                          aria-selected={isActive}
+                          onMouseEnter={() => setActiveIdx(idx)}
                           onClick={() => handleSelectHit({ kind: "sale", id: `s-${sale.id}`, sale })}
-                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left transition-colors ${
-                            idx === activeIdx ? "bg-paper-subtle" : "hover:bg-paper"
+                          className={`w-full min-h-[2.75rem] flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-[0.75rem] text-left apple-pressable apple-focus-ring ${
+                            isActive
+                              ? "bg-vermilion-soft/90 text-ink"
+                              : "hover:bg-paper-subtle/75 text-ink"
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="w-7 h-7 rounded-lg bg-sage-soft text-sage flex items-center justify-center shrink-0">
-                              <ReceiptText className="w-3.5 h-3.5" />
+                            <span className="w-8 h-8 rounded-[0.625rem] bg-sage-soft text-sage border border-sage/20 flex items-center justify-center shrink-0">
+                              <ReceiptText className="w-4 h-4" />
                             </span>
                             <div className="min-w-0">
-                              <p className="text-xs font-medium text-ink truncate">
+                              <p className="type-subheadline font-medium text-ink truncate">
                                 {sale.customerName || "Walk-in"} · {formatShortOp(sale.operationId)}
                               </p>
-                              <p className="text-[10px] text-ink-muted truncate">
+                              <p className="type-caption text-ink-secondary truncate">
                                 {summary} · {sale.transactionDate}
                               </p>
                             </div>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
-                            <span className="text-xs font-mono font-semibold text-ink">
+                            <span className="type-subheadline font-mono font-semibold tabular-nums text-ink">
                               {formatINR(sale.totalAmount)}
                             </span>
-                            <ArrowUpRight className="w-3 h-3 text-ink-muted" />
+                            <ArrowUpRight className="w-3.5 h-3.5 text-ink-muted" />
                           </div>
                         </button>
                       );
@@ -299,16 +418,20 @@ export function GlobalSearchBar() {
 
               {results.matchedContacts.length > 0 && (
                 <div>
-                  <p className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+                  <p className="px-2.5 py-1 type-caption font-mono uppercase tracking-[0.06em] text-ink-muted apple-vibrancy-muted">
                     Customers &amp; Suppliers
                   </p>
                   <div className="space-y-0.5">
                     {results.matchedContacts.map(({ customer, isSupplier }) => {
                       const idx = flatIndexOf(`c-${customer.id}`);
+                      const isActive = idx === activeIdx;
                       return (
                         <button
                           key={customer.id}
                           type="button"
+                          role="option"
+                          aria-selected={isActive}
+                          onMouseEnter={() => setActiveIdx(idx)}
                           onClick={() =>
                             handleSelectHit({
                               kind: "customer",
@@ -317,26 +440,28 @@ export function GlobalSearchBar() {
                               isSupplier,
                             })
                           }
-                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left transition-colors ${
-                            idx === activeIdx ? "bg-paper-subtle" : "hover:bg-paper"
+                          className={`w-full min-h-[2.75rem] flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-[0.75rem] text-left apple-pressable apple-focus-ring ${
+                            isActive
+                              ? "bg-vermilion-soft/90 text-ink"
+                              : "hover:bg-paper-subtle/75 text-ink"
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="w-7 h-7 rounded-lg bg-ochre-soft text-ochre flex items-center justify-center shrink-0">
-                              <Users className="w-3.5 h-3.5" />
+                            <span className="w-8 h-8 rounded-[0.625rem] bg-ochre-soft text-ochre border border-ochre/20 flex items-center justify-center shrink-0">
+                              <Users className="w-4 h-4" />
                             </span>
                             <div className="min-w-0">
-                              <p className="text-xs font-medium text-ink truncate">
+                              <p className="type-subheadline font-medium text-ink truncate">
                                 {customer.name}
                                 {isSupplier ? " (Supplier)" : ""}
                               </p>
-                              <p className="text-[10px] text-ink-muted truncate">
+                              <p className="type-caption text-ink-secondary truncate">
                                 {customer.phone || customer.areaNote || "Ledger profile"}
                               </p>
                             </div>
                           </div>
                           <span
-                            className={`text-xs font-mono font-semibold shrink-0 ${
+                            className={`type-subheadline font-mono font-semibold tabular-nums shrink-0 ${
                               customer.outstandingBalance > 0 ? "text-ochre" : "text-sage"
                             }`}
                           >
