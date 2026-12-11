@@ -211,28 +211,28 @@ export function ConsoleDashboard() {
     <div className="flex-1 min-h-0 flex flex-col gap-3.5 px-3 sm:px-6 py-3.5 max-w-[1440px] w-full mx-auto overflow-y-auto lg:overflow-hidden">
       {/* Top 4-Card KPI Hero Strip */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        {/* Card 1: High-Contrast Sales Hero Card */}
-        <div className="rounded-[1rem] bg-ink text-paper-elevated p-4 shadow-[var(--apple-shadow-card)] border border-ink/10 flex flex-col justify-between min-h-[104px]">
-          <p className="type-caption font-mono uppercase tracking-[0.08em] text-paper-elevated/70">
+        {/* Card 1: Sales KPI Card */}
+        <AppleCard variant="elevated" padding="none" className="p-4 flex flex-col justify-between min-h-[104px]">
+          <p className="type-caption font-mono uppercase tracking-[0.08em] text-ink-muted">
             SALES · {activeDate === todayDate ? "TODAY" : activeConversation.label.toUpperCase()}
           </p>
           <div className="mt-1 flex items-baseline">
-            <span className="text-[1.625rem] sm:text-[1.75rem] font-bold type-metric">
+            <span className="text-[1.625rem] sm:text-[1.75rem] font-bold text-ink type-metric">
               {salesWhole}
             </span>
             {salesDec && (
-              <span className="text-sm font-semibold text-paper-elevated/70 tabular-nums ml-0.5">
+              <span className="text-sm font-semibold text-ink-muted tabular-nums ml-0.5">
                 .{salesDec}
               </span>
             )}
           </div>
-          <p className="type-footnote text-paper-elevated/75 mt-2 truncate">
+          <p className="type-footnote text-ink-secondary mt-2 truncate">
             {activeDaySales.length} {activeDaySales.length === 1 ? "bill" : "bills"}
             {lastSale
               ? ` · last ${lastSaleItemName} ${formatINR(lastSale.totalAmount)}`
               : " · ready to record"}
           </p>
-        </div>
+        </AppleCard>
 
         {/* Card 2: Collected */}
         <AppleCard variant="elevated" padding="none" className="p-4 flex flex-col justify-between min-h-[104px]">
@@ -339,7 +339,7 @@ export function ConsoleDashboard() {
           <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
             <div
               ref={scrollContainerRef}
-              className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 pt-4 pb-44 space-y-4 apple-scroll-fade-y"
+              className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 pt-4 pb-56 sm:pb-44 space-y-4 apple-scroll-fade-y"
             >
               {activeDate !== todayDate && todayDate && (
                 <div className="px-4 py-2.5 rounded-[0.875rem] bg-paper-subtle/80 border border-rule flex items-center justify-between gap-2">

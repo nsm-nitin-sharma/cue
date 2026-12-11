@@ -60,29 +60,34 @@ export function GlobalSearchBar() {
   }, []);
 
   const springRef = useRef<SpringStepper | null>(null);
-  if (!springRef.current) {
-    springRef.current = createSpringStepper({
-      ...APPLE_SPRINGS.snappy,
-      initialValue: 0,
-      restDelta: 0.002,
-      restSpeed: 0.01,
-      onUpdate: (val) => {
-        progressRef.current = val;
-        renderPopoverTransform();
-      },
-      onComplete: (val) => {
-        if (val <= 0.005 && closingRef.current) {
-          setMounted(false);
-        }
-      },
-    });
-  }
+  const getSpring = useCallback(() => {
+    if (!springRef.current) {
+      springRef.current = createSpringStepper({
+        ...APPLE_SPRINGS.snappy,
+        initialValue: progressRef.current,
+        restDelta: 0.002,
+        restSpeed: 0.01,
+        onUpdate: (val) => {
+          progressRef.current = val;
+          renderPopoverTransform();
+        },
+        onComplete: (val) => {
+          if (val <= 0.005 && closingRef.current) {
+            setMounted(false);
+          }
+        },
+      });
+    }
+    return springRef.current;
+  }, [renderPopoverTransform]);
 
   useEffect(() => {
+    getSpring();
     return () => {
       springRef.current?.destroy();
+      springRef.current = null;
     };
-  }, []);
+  }, [getSpring]);
 
   const results = useMemo<{
     matchedProducts: Product[];
@@ -159,13 +164,13 @@ export function GlobalSearchBar() {
         setMounted(false);
         return;
       }
-      springRef.current?.setTarget(0, {
+      getSpring().setTarget(0, {
         ...APPLE_SPRINGS.snappy,
         restDelta: 0.003,
         restSpeed: 0.02,
       });
     }
-  }, [mounted, renderPopoverTransform, showPopover]);
+  }, [getSpring, mounted, renderPopoverTransform, showPopover]);
 
   useLayoutEffect(() => {
     if (!mounted || !showPopover) return;
@@ -174,18 +179,18 @@ export function GlobalSearchBar() {
 
     if (prefersReducedMotion()) {
       progressRef.current = 1;
-      springRef.current?.jump(1, 0);
+      getSpring().jump(1, 0);
       renderPopoverTransform();
       return;
     }
 
     renderPopoverTransform();
-    springRef.current?.setTarget(1, {
+    getSpring().setTarget(1, {
       ...APPLE_SPRINGS.snappy,
       restDelta: 0.002,
       restSpeed: 0.01,
     });
-  }, [mounted, renderPopoverTransform, showPopover]);
+  }, [getSpring, mounted, renderPopoverTransform, showPopover]);
 
   useEffect(() => {
     setActiveIdx(0);
@@ -262,7 +267,10 @@ export function GlobalSearchBar() {
   const flatIndexOf = (id: string) => results.flat.findIndex((item) => item.id === id);
 
   return (
-    <div ref={containerRef} className="relative flex-1 max-w-[360px] min-w-0">
+    <div
+      ref={containerRef}
+      className="relative order-3 w-full sm:order-2 sm:w-auto sm:flex-1 sm:max-w-[360px] min-w-0"
+    >
       <div
         ref={triggerBoxRef}
         className="flex items-center gap-2 min-h-[2.25rem] sm:min-h-[2.375rem] px-3 py-1.5 rounded-full apple-material-pill focus-within:border-vermilion focus-within:ring-2 focus-within:ring-vermilion-ring transition-all"
@@ -308,7 +316,7 @@ export function GlobalSearchBar() {
           id="global-spotlight-results"
           ref={popoverRef}
           role="listbox"
-          className="fixed inset-x-3 top-[4rem] sm:absolute sm:inset-x-auto sm:left-0 sm:right-0 sm:top-auto sm:mt-2 rounded-[1.125rem] apple-material-sheet overflow-hidden z-50 max-h-[min(70dvh,420px)] overflow-y-auto apple-scroll-fade-y"
+          className="absolute left-0 right-0 top-full mt-2 rounded-[1.125rem] apple-material-sheet overflow-hidden z-50 max-h-[min(70dvh,420px)] overflow-y-auto apple-scroll-fade-y"
           style={{ willChange: "transform, opacity" }}
         >
           {results.flat.length === 0 ? (
