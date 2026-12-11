@@ -544,8 +544,11 @@ export function AppleSheetModal({
   }
 
   useEffect(() => {
+    const spring = springRef.current;
     return () => {
-      springRef.current?.destroy();
+      closingRef.current = false;
+      swipeDismissingRef.current = false;
+      spring?.destroy();
     };
   }, []);
 
@@ -554,12 +557,13 @@ export function AppleSheetModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         e.stopPropagation();
         onClose();
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [open, onClose]);
 
   const { bind: gestureBind, spring: dragSpring } = useAppleSheetGesture({
@@ -705,9 +709,12 @@ export function AppleSheetModal({
       {/* Dimming scrim (no-print) */}
       <div
         ref={scrimRef}
-        onClick={onClose}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose();
+        }}
         className="fixed inset-0 apple-scrim no-print"
-        style={{ opacity: 0, transition: prefersReducedMotion() ? "opacity 160ms ease" : undefined }}
+        style={{ transition: prefersReducedMotion() ? "opacity 160ms ease" : undefined }}
       />
 
       {/* Material sheet/dialog surface */}

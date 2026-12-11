@@ -50,7 +50,7 @@
     --apple-shadow-card: 0 1px 2px rgba(29, 29, 31, 0.04), 0 6px 18px rgba(29, 29, 31, 0.04);
     --apple-shadow-sheet: 0 22px 54px rgba(29, 29, 31, 0.16), 0 4px 14px rgba(29, 29, 31, 0.06);
 
-    color-scheme: light dark;
+    color-scheme: light;
   }
 
   /* Theme unification: classic, atelier, and console all inherit the single Apple Silver/White Glass system */
@@ -73,46 +73,7 @@
     --c-vermilion-ring: rgba(0, 113, 227, 0.24);
   }
 
-  /* Seamless Dark Surface Tokens (automatic OS preference or explicit data-color-scheme="dark") */
-  @media (prefers-color-scheme: dark) {
-    html:not([data-color-scheme="light"]),
-    html[data-ui-theme="atelier"]:not([data-color-scheme="light"]),
-    html[data-ui-theme="console"]:not([data-color-scheme="light"]),
-    html[data-ui-theme="classic"]:not([data-color-scheme="light"]) {
-      --c-paper: 22 22 24;          /* #161618 */
-      --c-paper-elevated: 29 29 31; /* #1D1D1F */
-      --c-paper-subtle: 44 44 46;   /* #2C2C2E */
-      --c-paper-wash: 58 58 60;     /* #3A3A3C */
-      --c-ink: 245 245 247;         /* #F5F5F7 */
-      --c-ink-secondary: 161 161 166;
-      --c-ink-muted: 142 142 147;
-      --c-ink-faint: 99 99 102;
-      --c-rule: 56 56 58;
-      --c-rule-strong: 72 72 74;
-      --c-vermilion: 10 132 255;    /* Apple #0A84FF */
-      --c-vermilion-hover: 64 156 255;
-      --c-vermilion-soft: 18 42 74;
-      --c-vermilion-ring: rgba(10, 132, 255, 0.34);
-      --c-sage: 48 209 88;
-      --c-sage-soft: 18 48 28;
-      --c-ochre: 255 159 10;
-      --c-ochre-soft: 58 38 14;
-      --c-crimson: 255 69 58;
-      --c-crimson-soft: 58 20 22;
-
-      --apple-glass-chrome: rgba(29, 29, 31, 0.72);
-      --apple-glass-sidebar: rgba(22, 22, 24, 0.82);
-      --apple-glass-sheet: rgba(34, 34, 36, 0.86);
-      --apple-glass-card: rgba(34, 34, 36, 0.8);
-      --apple-glass-pill: rgba(54, 54, 58, 0.88);
-      --apple-glass-border: rgba(255, 255, 255, 0.12);
-      --apple-glass-highlight: rgba(255, 255, 255, 0.16);
-      --apple-scrim: rgba(0, 0, 0, 0.56);
-      --apple-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.28), 0 10px 26px rgba(0, 0, 0, 0.22);
-      --apple-shadow-sheet: 0 24px 60px rgba(0, 0, 0, 0.56), 0 4px 16px rgba(0, 0, 0, 0.32);
-      color-scheme: dark;
-    }
-  }
+  /* Explicit Dark Surface Tokens (opt-in only via data-color-scheme="dark") */
 
   html[data-color-scheme="dark"] {
     --c-paper: 22 22 24;
@@ -774,16 +735,11 @@ html[data-ui-theme="console"] .receipt-slip::before {
     --apple-glass-highlight: rgb(var(--c-paper-elevated));
   }
 
-  @media (prefers-color-scheme: dark) {
-    html:not([data-color-scheme="light"]),
-    html[data-ui-theme="atelier"]:not([data-color-scheme="light"]),
-    html[data-ui-theme="console"]:not([data-color-scheme="light"]),
-    html[data-ui-theme="classic"]:not([data-color-scheme="light"]) {
-      --c-rule: 130 140 158;
-      --c-rule-strong: 200 208 220;
-      --c-ink-muted: 210 218 230;
-      --apple-glass-border: rgba(255, 255, 255, 0.52);
-    }
+  html[data-color-scheme="dark"] {
+    --c-rule: 130 140 158;
+    --c-rule-strong: 200 208 220;
+    --c-ink-muted: 210 218 230;
+    --apple-glass-border: rgba(255, 255, 255, 0.52);
   }
 
   .apple-material-chrome,

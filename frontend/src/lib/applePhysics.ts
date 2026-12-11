@@ -349,6 +349,7 @@ export function createSpringStepper(options: SpringStepperOptions = {}): SpringS
   let springParams = resolveSpringParams(options);
   let rafId: number | null = null;
   let lastTs = 0;
+  let destroyed = false;
   let onUpdate = options.onUpdate;
   let onComplete = options.onComplete;
   const respectReducedMotion = options.respectReducedMotion ?? true;
@@ -362,6 +363,7 @@ export function createSpringStepper(options: SpringStepperOptions = {}): SpringS
   };
 
   const tick = (now: number) => {
+    if (destroyed) return;
     const dt = lastTs === 0 ? 1 / 60 : Math.min(0.064, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
 
@@ -408,6 +410,7 @@ export function createSpringStepper(options: SpringStepperOptions = {}): SpringS
       return rafId !== null;
     },
     setTarget(nextTarget, opts) {
+      destroyed = false;
       if (opts?.fromValue !== undefined) {
         value = opts.fromValue;
       }
@@ -451,12 +454,20 @@ export function createSpringStepper(options: SpringStepperOptions = {}): SpringS
         return;
       }
 
-      if (rafId === null && typeof requestAnimationFrame !== "undefined") {
-        lastTs = 0;
-        rafId = requestAnimationFrame(tick);
+      if (rafId === null) {
+        if (typeof requestAnimationFrame !== "undefined") {
+          lastTs = 0;
+          rafId = requestAnimationFrame(tick);
+        } else {
+          value = target;
+          velocity = 0;
+          onUpdate?.(value, 0);
+          onComplete?.(value);
+        }
       }
     },
     jump(nextValue, nextVelocity = 0) {
+      destroyed = false;
       cancelFrame();
       value = nextValue;
       target = nextValue;
@@ -467,9 +478,8 @@ export function createSpringStepper(options: SpringStepperOptions = {}): SpringS
       cancelFrame();
     },
     destroy() {
+      destroyed = true;
       cancelFrame();
-      onUpdate = undefined;
-      onComplete = undefined;
     },
   };
 }
@@ -661,8 +671,9 @@ export function useAppleSpring(
   }
 
   useEffect(() => {
+    const stepper = stepperRef.current;
     return () => {
-      stepperRef.current?.destroy();
+      stepper?.destroy();
     };
   }, []);
 
@@ -726,8 +737,12 @@ export function useAppleSheetGesture(options: UseAppleSheetGestureOptions) {
   }
 
   useEffect(() => {
+    const spring = springRef.current;
     return () => {
-      springRef.current?.destroy();
+      dragState.current.active = false;
+      dragState.current.committed = false;
+      dragState.current.pointerId = null;
+      spring?.destroy();
     };
   }, []);
 
