@@ -618,13 +618,25 @@ export function LivingAcousticOrb({
     <div
       className={
         isConsole
-          ? "relative z-20 pt-8 pb-3.5 px-4 flex flex-col items-center apple-material-chrome border-t"
-          : "relative z-20 pt-5 pb-[calc(4.75rem+var(--safe-bottom))] md:pb-5 px-4 flex flex-col items-center apple-material-chrome border-t"
+          ? "relative z-20 pt-9 pb-3.5 px-4 flex flex-col items-center"
+          : "relative z-20 pt-7 pb-[calc(4.75rem+var(--safe-bottom))] md:pb-5 px-4 flex flex-col items-center"
       }
     >
+      {/* Translucent frosted glass backdrop with soft top fade mask (backdrop-filter: blur(20px)) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-white/80"
+        style={{
+          backdropFilter: "blur(20px) saturate(180%)",
+          WebkitBackdropFilter: "blur(20px) saturate(180%)",
+          maskImage: "linear-gradient(to bottom, transparent 0%, black 32%, black 100%)",
+          WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 32%, black 100%)",
+        }}
+      />
+
       {/* Live Speech Caption + Dynamic Equalizer */}
       {isRecording && (
-        <div className="mb-5 max-w-xl w-full sm:w-auto text-center apple-material-card rounded-2xl px-5 py-3 animate-slip-in">
+        <div className="relative z-10 mb-5 max-w-xl w-full sm:w-auto text-center apple-material-card rounded-2xl px-5 py-3 animate-slip-in">
           <div className="flex items-center justify-center gap-2 mb-1.5">
             <span className="flex items-end gap-0.5 h-3">
               {freqBars.map((b, i) => (
@@ -649,7 +661,7 @@ export function LivingAcousticOrb({
       {showTypeBar && (
         <form
           onSubmit={handleTextSubmit}
-          className="mb-4 w-full max-w-lg flex items-center gap-2 apple-material-card rounded-[0.875rem] p-1.5 pl-3.5 animate-slip-in"
+          className="relative z-10 mb-4 w-full max-w-lg flex items-center gap-2 apple-material-card rounded-[0.875rem] p-1.5 pl-3.5 animate-slip-in"
         >
           <input
             ref={inputRef}
@@ -704,15 +716,29 @@ export function LivingAcousticOrb({
         </form>
       )}
 
-      {/* Living Cue Mascot Voice Core (Monochrome Obsidian Portal — No Red/Blue Gradient Halos) */}
-      <div className="relative flex items-center justify-center my-1">
+      {/* Living 96px Cue Mascot Voice Core with Soft Warm Orange/Amber Outer Glow Rings */}
+      <div className="relative z-10 flex items-center justify-center my-1">
         <div className="relative flex items-center justify-center">
-          {/* Subtle neutral monochrome audio ripple only while actively listening */}
+          {/* Soft warm orange/amber outer glow rings */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-3 rounded-full bg-[radial-gradient(circle,rgba(249,115,22,0.18)_0%,rgba(245,158,11,0.08)_55%,transparent_75%)] blur-[4px]"
+          />
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute -inset-1.5 rounded-full border transition-all duration-300 ${
+              isRecording
+                ? "border-[#F97316]/45 shadow-[0_0_24px_rgba(249,115,22,0.38)]"
+                : "border-[#F97316]/20 shadow-[0_0_18px_rgba(249,115,22,0.18)]"
+            }`}
+          />
+
+          {/* Dynamic audio ripple while actively listening */}
           {isRecording && !reducedMotion && (
             <span
               aria-hidden="true"
-              className="absolute w-[106px] h-[106px] rounded-full border border-ink/20 pointer-events-none transition-transform duration-75"
-              style={{ transform: `scale(${ring1Scale})`, opacity: 0.2 + audioEnergy * 0.5 }}
+              className="absolute w-[112px] h-[112px] rounded-full border border-[#F97316]/35 pointer-events-none transition-transform duration-75"
+              style={{ transform: `scale(${ring1Scale})`, opacity: 0.25 + audioEnergy * 0.55 }}
             />
           )}
 
@@ -729,23 +755,19 @@ export function LivingAcousticOrb({
                   : "Start voice command"
             }
             className={`group relative ${
-              isConsole
-                ? "w-[92px] h-[92px]"
-                : USE_LARGE_JIGGLY_ORB
-                  ? "w-[96px] h-[96px]"
-                  : "w-[76px] h-[76px]"
-            } rounded-full flex flex-col items-center justify-center overflow-hidden shadow-orb border bg-[#141210] text-white orb-spring-transition apple-pressable apple-focus-ring motion-reduce:transition-none ${
+              USE_LARGE_JIGGLY_ORB ? "w-24 h-24" : "w-[76px] h-[76px]"
+            } rounded-full flex flex-col items-center justify-center overflow-hidden shadow-[0_10px_28px_rgba(29,29,31,0.22),0_0_0_4px_rgba(249,115,22,0.10)] border bg-[#141210] text-white orb-spring-transition apple-pressable apple-focus-ring motion-reduce:transition-none ${
               isProcessing
                 ? "border-[#334155] cursor-not-allowed scale-95 motion-reduce:scale-100"
                 : isRecording
-                  ? "border-vermilion/60 scale-105 motion-reduce:scale-100"
-                  : "border-[#26221E] hover:border-[#475569] hover:scale-105 motion-reduce:hover:scale-100"
+                  ? "border-[#F97316]/80 scale-105 motion-reduce:scale-100"
+                  : "border-[#3B2616] hover:border-[#F97316]/50 hover:scale-105 motion-reduce:hover:scale-100"
             }`}
           >
             {/* Subtle top mic glyph when Cue is idling & peeking from below */}
             <Mic
               aria-hidden="true"
-              className={`pointer-events-none absolute top-[15px] z-20 w-[18px] h-[18px] text-white/80 stroke-[1.9] transition-all duration-300 ease-out motion-reduce:transition-none ${
+              className={`pointer-events-none absolute top-[15px] z-20 w-[18px] h-[18px] text-white/85 stroke-[1.9] transition-all duration-300 ease-out motion-reduce:transition-none ${
                 cueMood === "idle"
                   ? "opacity-90 translate-y-0 scale-100"
                   : "opacity-0 -translate-y-2 scale-75"
@@ -757,7 +779,7 @@ export function LivingAcousticOrb({
           </button>
         </div>
 
-        {/* Hands-Free Wake Word Toggle ("Hey Cue" / "Wake Up Cue" / "Listen Cue" / "Suno Cue") */}
+        {/* Circular Waveform Button on Left (Hands-Free Wake Word Toggle) */}
         {!isRecording && (
           <button
             type="button"
@@ -773,15 +795,15 @@ export function LivingAcousticOrb({
               USE_LARGE_JIGGLY_ORB ? "right-[calc(50%+78px)] sm:right-[calc(50%+82px)]" : "right-[calc(50%+68px)]"
             } w-10 h-10 rounded-full flex items-center justify-center apple-pressable apple-hit-target apple-focus-ring ${
               handsFreeEnabled
-                ? "bg-ink text-paper-elevated border border-ink hover:bg-ink/90 shadow-sm"
-                : "apple-material-pill text-ink hover:bg-paper-elevated"
+                ? "bg-[#1D1D1F] text-white border border-[#1D1D1F] hover:bg-[#1D1D1F]/90 shadow-sm"
+                : "bg-white/95 border border-black/[0.08] shadow-[0_2px_8px_rgba(0,0,0,0.06)] text-[#1D1D1F] hover:bg-[#F5F5F7]"
             }`}
           >
             <AudioLines className="w-4 h-4 shrink-0" />
           </button>
         )}
 
-        {/* Tactile Type Command Pill (when idle) / Cancel Pill (while speaking) */}
+        {/* Circular Keyboard Button on Right (when idle) / Cancel Pill (while speaking) */}
         {isRecording ? (
           <button
             type="button"
@@ -789,7 +811,7 @@ export function LivingAcousticOrb({
             aria-label="Cancel voice recording"
             className={`absolute ${
               USE_LARGE_JIGGLY_ORB ? "left-[calc(50%+78px)] sm:left-[calc(50%+82px)]" : "left-[calc(50%+68px)]"
-            } inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium apple-material-pill apple-pressable apple-hit-target apple-focus-ring text-ink-secondary hover:text-crimson hover:border-crimson/40 animate-panel-expand`}
+            } inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-white/95 border border-black/[0.08] shadow-[0_2px_8px_rgba(0,0,0,0.06)] apple-pressable apple-hit-target apple-focus-ring text-[#6E6E73] hover:text-crimson hover:border-crimson/40 animate-panel-expand`}
           >
             <X className="w-3.5 h-3.5" />
             <span>Cancel</span>
@@ -808,8 +830,8 @@ export function LivingAcousticOrb({
               USE_LARGE_JIGGLY_ORB ? "left-[calc(50%+78px)] sm:left-[calc(50%+82px)]" : "left-[calc(50%+68px)]"
             } w-10 h-10 rounded-full flex items-center justify-center apple-pressable apple-hit-target apple-focus-ring ${
               showTypeBar
-                ? "bg-ink text-paper-elevated border border-ink hover:bg-ink/90 shadow-sm"
-                : "apple-material-pill text-ink hover:bg-paper-elevated"
+                ? "bg-[#1D1D1F] text-white border border-[#1D1D1F] hover:bg-[#1D1D1F]/90 shadow-sm"
+                : "bg-white/95 border border-black/[0.08] shadow-[0_2px_8px_rgba(0,0,0,0.06)] text-[#1D1D1F] hover:bg-[#F5F5F7]"
             }`}
           >
             <Keyboard className="w-4 h-4 shrink-0" />
@@ -817,10 +839,18 @@ export function LivingAcousticOrb({
         )}
       </div>
 
-      {/* Enterprise Status & Interactive Keycap Command Strip */}
-      <div className="mt-2.5 flex flex-col items-center gap-2">
+      {/* Live Status Dot + Crisp Keyboard Shortcut Pills */}
+      <div className="relative z-10 mt-2.5 flex flex-col items-center gap-2">
         <div className="flex items-center gap-2 flex-wrap justify-center">
-          <StatusPill tone={phaseTone} dot={voicePhase === "listening" || isProcessing || handsFreeEnabled}>
+          <StatusPill
+            tone={
+              !isRecording && !isProcessing && !handsFreeEnabled && !isOffline && statusMessage === "Ready — hold or tap to speak"
+                ? "sage"
+                : phaseTone
+            }
+            dot
+            className="rounded-full px-2.5 py-0.5"
+          >
             {isRecording
               ? "Listening — speak now"
               : isProcessing
@@ -829,26 +859,26 @@ export function LivingAcousticOrb({
                   ? 'Listening for "Hey Cue"…'
                   : isOffline
                     ? "Offline Queue Ready"
-                    : isConsole && statusMessage === "Ready — hold or tap to speak"
+                    : statusMessage === "Ready — hold or tap to speak"
                       ? "Live"
                       : statusMessage}
           </StatusPill>
           {micError && <span className="type-footnote text-crimson">{micError}</span>}
         </div>
 
-        <div className="hidden sm:inline-flex items-center gap-2.5 px-3 py-1 rounded-full apple-material-pill text-[11px] text-ink-secondary">
+        <div className="hidden sm:inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-white/90 border border-black/[0.07] shadow-[0_1px_4px_rgba(0,0,0,0.04)] text-[11px] text-[#6E6E73]">
           <button
             type="button"
             onClick={() => (isRecording ? stopRecording() : startRecording())}
-            className="inline-flex items-center gap-1.5 hover:text-ink apple-pressable apple-focus-ring rounded"
+            className="inline-flex items-center gap-1.5 hover:text-[#1D1D1F] apple-pressable apple-focus-ring rounded"
           >
-            <kbd className="px-1.5 py-0.5 rounded-[5px] bg-paper border border-rule-strong shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold text-ink">
+            <kbd className="px-1.5 py-0.5 rounded-[5px] bg-[#F5F5F7] border border-black/[0.08] shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold text-[#1D1D1F]">
               Space
             </kbd>
             <span>{isRecording ? "Send" : "Speak"}</span>
           </button>
 
-          <span className="w-px h-3 bg-rule" aria-hidden="true" />
+          <span className="w-px h-3 bg-black/[0.08]" aria-hidden="true" />
 
           {isRecording ? (
             <button
@@ -856,7 +886,7 @@ export function LivingAcousticOrb({
               onClick={cancelRecording}
               className="inline-flex items-center gap-1.5 hover:text-crimson apple-pressable apple-focus-ring rounded"
             >
-              <kbd className="px-1.5 py-0.5 rounded-[5px] bg-paper border border-rule-strong shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold text-ink">
+              <kbd className="px-1.5 py-0.5 rounded-[5px] bg-[#F5F5F7] border border-black/[0.08] shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold text-[#1D1D1F]">
                 Esc
               </kbd>
               <span>Cancel</span>
@@ -869,33 +899,33 @@ export function LivingAcousticOrb({
                   triggerHaptic("selection");
                   setShowTypeBar((v) => !v);
                 }}
-                className="inline-flex items-center gap-1.5 hover:text-ink apple-pressable apple-focus-ring rounded"
+                className="inline-flex items-center gap-1.5 hover:text-[#1D1D1F] apple-pressable apple-focus-ring rounded"
               >
-                <kbd className="px-1.5 py-0.5 rounded-[5px] bg-paper border border-rule-strong shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold text-ink">
+                <kbd className="px-1.5 py-0.5 rounded-[5px] bg-[#F5F5F7] border border-black/[0.08] shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold text-[#1D1D1F]">
                   /
                 </kbd>
                 <span>Type</span>
               </button>
 
-              <span className="w-px h-3 bg-rule" aria-hidden="true" />
+              <span className="w-px h-3 bg-black/[0.08]" aria-hidden="true" />
 
               <button
                 type="button"
                 onClick={toggleHandsFree}
-                className="inline-flex items-center gap-1.5 hover:text-ink apple-pressable apple-focus-ring rounded"
+                className="inline-flex items-center gap-1.5 hover:text-[#1D1D1F] apple-pressable apple-focus-ring rounded"
                 title="Wake words: Hey Cue, OK Cue, Listen Cue, Suno Cue"
               >
                 <kbd
                   className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border shadow-[0_1px_0_rgba(0,0,0,0.06)] font-mono text-[10px] font-semibold transition-colors ${
                     handsFreeEnabled
-                      ? "bg-sage-soft border-sage/35 text-sage"
-                      : "bg-paper border-rule-strong text-ink"
+                      ? "bg-[#E8F8EE] border-[#1C8742]/35 text-[#1C8742]"
+                      : "bg-[#F5F5F7] border-black/[0.08] text-[#1D1D1F]"
                   }`}
                 >
-                  {handsFreeEnabled && <span className="w-1.5 h-1.5 rounded-full bg-sage" />}
+                  {handsFreeEnabled && <span className="w-1.5 h-1.5 rounded-full bg-[#1C8742]" />}
                   Hey Cue
                 </kbd>
-                <span>Hands-Free</span>
+                <span>Hands-free</span>
               </button>
             </>
           )}

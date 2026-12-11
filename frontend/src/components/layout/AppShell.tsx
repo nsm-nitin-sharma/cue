@@ -96,6 +96,36 @@ function isTargetHorizontallyScrollable(target: EventTarget | null, deltaX: numb
   return false;
 }
 
+function FoxBrandBadge({ className = "w-11 h-11 rounded-[0.875rem]" }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex items-center justify-center bg-gradient-to-br from-[#FF6B2C] to-[#F97316] shadow-[0_2px_10px_rgba(249,115,22,0.3)] border border-white/25 overflow-hidden shrink-0 ${className}`}
+    >
+      <svg
+        viewBox="0 0 36 36"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="w-[72%] h-[72%]"
+        aria-hidden="true"
+      >
+        {/* Crisp white fox face silhouette */}
+        <path
+          d="M7.5 8.5L13.2 13.4C14.7 12.8 16.3 12.5 18 12.5C19.7 12.5 21.3 12.8 22.8 13.4L28.5 8.5C29.1 8 30 8.4 30 9.2V17.4C30 23.2 24.6 28 18 28C11.4 28 6 23.2 6 17.4V9.2C6 8.4 6.9 8 7.5 8.5Z"
+          fill="white"
+        />
+        {/* Left & right eyes */}
+        <circle cx="13.8" cy="18.2" r="1.45" fill="#1D1D1F" />
+        <circle cx="22.2" cy="18.2" r="1.45" fill="#1D1D1F" />
+        {/* Cute nose */}
+        <path
+          d="M16.4 21.8C16.4 21.2 17 20.8 18 20.8C19 20.8 19.6 21.2 19.6 21.8C19.6 22.4 18.6 23.3 18 23.3C17.4 23.3 16.4 22.4 16.4 21.8Z"
+          fill="#1D1D1F"
+        />
+      </svg>
+    </span>
+  );
+}
+
 export function AppShell({
   children,
   activeTabPath,
@@ -756,7 +786,7 @@ export function AppShell({
   return (
     <div className="h-screen overflow-hidden flex flex-col md:flex-row bg-paper text-ink relative">
       {/* Desktop & Tablet Left Translucent Rail (Unified Apple Silver/White Glass) */}
-      <aside className="hidden md:flex w-[80px] shrink-0 flex-col items-center justify-between pt-3.5 pb-6 apple-material-sidebar border-r z-30">
+      <aside className="hidden md:flex w-[80px] shrink-0 flex-col items-center justify-between pt-3.5 pb-4 apple-material-sidebar border-r z-30">
         <div className="flex flex-col items-center gap-3 w-full px-2">
           <Link
             href="/"
@@ -764,10 +794,10 @@ export function AppShell({
               triggerHaptic("selection");
               prepareTabDirection(0);
             }}
-            className="w-11 h-11 rounded-[0.875rem] bg-vermilion-soft border border-vermilion/20 overflow-hidden flex items-center justify-center shadow-sm apple-pressable apple-focus-ring"
+            className="apple-pressable apple-focus-ring rounded-[0.875rem]"
             title="Cue Console"
           >
-            <CueMascot variant={mascot} mood="idle" />
+            <FoxBrandBadge className="w-11 h-11 rounded-[0.875rem]" />
           </Link>
 
           <nav
@@ -820,35 +850,37 @@ export function AppShell({
           </nav>
         </div>
 
-        <button
-          ref={registerTriggerRef}
-          type="button"
-          onClick={() => {
-            triggerHaptic("light");
-            setRegisterOpen(true);
-          }}
-          className="w-[62px] min-h-[3rem] py-2 px-1 rounded-[0.875rem] flex flex-col items-center justify-center gap-1 text-ink-muted hover:text-ink hover:bg-paper-elevated/70 apple-pressable apple-focus-ring transition-colors"
-          title="Store Settings & Controls"
-          aria-label="Open settings"
-        >
-          <Settings className="w-[18px] h-[18px]" />
-          <span className="type-caption leading-tight">Settings</span>
-        </button>
+        <div className="w-full px-2">
+          <button
+            ref={registerTriggerRef}
+            type="button"
+            onClick={() => {
+              triggerHaptic("light");
+              setRegisterOpen(true);
+            }}
+            className="w-full min-h-[3.25rem] py-2 px-1 rounded-[0.875rem] flex flex-col items-center justify-center gap-1 text-ink-muted hover:text-ink hover:bg-paper-elevated/70 apple-pressable apple-focus-ring transition-colors"
+            title="Register & System Controls"
+            aria-label="Open settings"
+          >
+            <Settings className="w-[18px] h-[18px]" />
+            <span className="type-caption leading-tight">Settings</span>
+          </button>
+        </div>
       </aside>
 
       {/* Main Column Wrapper */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 relative">
         {/* Top Translucent Floating Chrome Header */}
         <header className="sticky top-0 z-30 min-h-[56px] sm:h-[56px] px-3 py-2 sm:py-0 sm:px-6 apple-material-chrome border-b flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-3 shrink-0">
-          {/* Left Cluster: Mobile Mascot + Store Account Trigger + Live Badge */}
+          {/* Left Cluster: Mobile Fox Badge + Store Account Trigger + Live Badge */}
           <div className="order-1 flex items-center gap-2 sm:gap-3 min-w-0 shrink">
             <Link
               href="/"
               onClick={() => prepareTabDirection(0)}
-              className="md:hidden w-9 h-9 rounded-[0.6875rem] bg-vermilion-soft border border-vermilion/20 overflow-hidden shrink-0 apple-pressable"
+              className="md:hidden shrink-0 apple-pressable rounded-[0.6875rem]"
               title="Cue Console"
             >
-              <CueMascot variant={mascot} mood="idle" />
+              <FoxBrandBadge className="w-9 h-9 rounded-[0.6875rem]" />
             </Link>
 
             {authUser || isDemoMode ? (
@@ -975,7 +1007,7 @@ export function AppShell({
                 setScannerOpen(true);
               }}
               title="POS Barcode & AI Bill Scanner"
-              className="min-h-[2.25rem]"
+              className="min-h-[2.25rem] rounded-full"
             >
               <ScanLine className="w-3.5 h-3.5 text-vermilion" />
               <span className="hidden sm:inline">Scan</span>
@@ -990,7 +1022,7 @@ export function AppShell({
                 setShiftModalOpen(true);
               }}
               title="Cash Drawer & Shift Closing"
-              className="min-h-[2.25rem]"
+              className="min-h-[2.25rem] rounded-full"
             >
               <Wallet className="w-3.5 h-3.5 text-sage" />
               <span className="hidden sm:inline">Cash Drawer</span>
@@ -1203,15 +1235,14 @@ export function AppShell({
               </p>
               <h2 className="type-title-3 text-ink mt-0.5">Daily Ledger Sessions</h2>
             </div>
-            <AppleButton
-              variant="ghost"
-              size="icon"
-              hitPadding
+            <button
+              type="button"
               onClick={() => setHistoryOpen(false)}
               aria-label="Close ledger history"
+              className="w-8 h-8 rounded-full bg-paper-subtle hover:bg-paper-wash text-ink-secondary hover:text-ink flex items-center justify-center shrink-0 apple-pressable apple-hit-target apple-focus-ring transition-colors"
             >
               <X className="w-4 h-4" />
-            </AppleButton>
+            </button>
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-2 apple-scroll-fade-y">
@@ -1273,18 +1304,41 @@ export function AppShell({
               </p>
               <h2 className="type-title-3 text-ink mt-0.5">Register &amp; System Controls</h2>
             </div>
-            <AppleButton
-              variant="ghost"
-              size="icon"
-              hitPadding
+            <button
+              type="button"
               onClick={() => setRegisterOpen(false)}
               aria-label="Close settings"
+              className="w-8 h-8 rounded-full bg-paper-subtle hover:bg-paper-wash text-ink-secondary hover:text-ink flex items-center justify-center shrink-0 apple-pressable apple-hit-target apple-focus-ring transition-colors"
             >
               <X className="w-4 h-4" />
-            </AppleButton>
+            </button>
           </div>
 
           <div className="flex-1 overflow-y-auto p-5 space-y-5 apple-scroll-fade-y">
+            {/* Account & Store Profile Summary */}
+            {(authUser || isDemoMode) && (
+              <div className="p-3.5 rounded-[1rem] bg-paper-subtle/70 border border-rule flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-full bg-sage-soft text-sage border border-sage/25 flex items-center justify-center shrink-0">
+                    <UserCheck className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="type-footnote font-semibold text-ink truncate">
+                      {authUser?.name ?? "Evaluator (Demo Store)"}
+                    </p>
+                    <p className="type-caption font-mono text-ink-muted truncate">
+                      {authUser?.email && authUser.email !== authUser.name
+                        ? authUser.email
+                        : store.city || "Active Register"}
+                    </p>
+                  </div>
+                </div>
+                <AppleBadge tone="neutral" size="sm" className="shrink-0">
+                  {tierLabel}
+                </AppleBadge>
+              </div>
+            )}
+
             {/* Today Snapshot */}
             <div className="p-4 rounded-[1rem] bg-paper/85 border border-rule space-y-3">
               <div className="flex items-center justify-between">

@@ -304,13 +304,17 @@ export function GlobalSearchBar() {
   return (
     <div
       ref={containerRef}
-      className="relative order-3 w-full sm:order-2 sm:w-auto sm:flex-1 sm:max-w-[360px] min-w-0"
+      className="relative order-3 w-full sm:order-2 sm:flex-1 sm:max-w-[400px] sm:mx-auto min-w-0"
     >
       <div
         ref={triggerBoxRef}
-        className="flex items-center gap-2 min-h-[2.25rem] sm:min-h-[2.375rem] px-3 py-1.5 rounded-full apple-material-pill focus-within:border-vermilion focus-within:ring-2 focus-within:ring-vermilion-ring transition-all"
+        className={`flex items-center gap-2.5 h-[40px] sm:h-[42px] px-3.5 rounded-full border transition-all duration-150 ${
+          open
+            ? "bg-paper-elevated border-[#0071E3] ring-[3px] ring-[#0071E3]/18 shadow-sm"
+            : "bg-paper-subtle border-transparent hover:border-rule focus-within:bg-paper-elevated focus-within:border-[#0071E3] focus-within:ring-[3px] focus-within:ring-[#0071E3]/18 focus-within:shadow-sm"
+        }`}
       >
-        <Search className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+        <Search className="w-4 h-4 text-ink-muted shrink-0" />
         <input
           ref={inputRef}
           type="text"
@@ -321,8 +325,8 @@ export function GlobalSearchBar() {
             setOpen(true);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search item, bill, or customer..."
-          aria-label="Search item, bill, or customer"
+          placeholder="Search items, bills, customers"
+          aria-label="Search items, bills, customers"
           aria-expanded={showPopover}
           aria-controls="global-spotlight-results"
           className="min-w-0 flex-1 bg-transparent type-subheadline text-ink placeholder:text-ink-muted focus:outline-none"
@@ -340,7 +344,7 @@ export function GlobalSearchBar() {
             <X className="w-3.5 h-3.5" />
           </button>
         ) : (
-          <kbd className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-paper-subtle/90 border border-rule type-caption font-mono text-ink-muted shrink-0">
+          <kbd className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-paper-elevated/85 border border-rule text-[11px] leading-none font-mono text-ink-muted shrink-0">
             /
           </kbd>
         )}

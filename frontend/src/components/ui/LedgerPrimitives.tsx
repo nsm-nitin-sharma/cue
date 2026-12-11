@@ -454,6 +454,49 @@ export function AppleSegmentedControl<T extends string>({
 }
 
 /* ============================================================================
+ * StockLevelMeter — 5-step pill bars (burnt orange for low levels, grey for empty)
+ * ============================================================================ */
+export function StockLevelMeter({
+  stock,
+  threshold = 5,
+  maxStock,
+  steps = 5,
+  className = "",
+}: {
+  stock: number;
+  threshold?: number;
+  maxStock?: number;
+  steps?: number;
+  className?: string;
+}) {
+  const safeMax = Math.max(maxStock ?? Math.max(threshold * 3, 10), stock, 1);
+  const ratio = Math.max(0, Math.min(1, stock / safeMax));
+  const filledCount = stock <= 0 ? 0 : Math.max(1, Math.min(steps, Math.round(ratio * steps)));
+  const isLow = stock <= threshold || filledCount <= 2;
+  const activeColor = isLow ? "bg-[#EA580C]" : "bg-sage";
+
+  return (
+    <div
+      className={`inline-flex items-center gap-1 ${className}`}
+      role="img"
+      aria-label={`Stock level ${filledCount} of ${steps}`}
+    >
+      {Array.from({ length: steps }).map((_, idx) => {
+        const active = idx < filledCount;
+        return (
+          <span
+            key={idx}
+            className={`h-1.5 w-3 rounded-full transition-colors ${
+              active ? activeColor : "bg-paper-wash"
+            }`}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/* ============================================================================
  * AppleSheetModal — Interruptible spring sheet/modal with 1:1 pointer swipe
  * ============================================================================ */
 export interface AppleSheetModalProps {
@@ -465,6 +508,7 @@ export interface AppleSheetModalProps {
   maxWidthClass?: string;
   ariaLabel?: string;
   showHandle?: boolean;
+  showCloseButton?: boolean;
   children: React.ReactNode;
 }
 
@@ -477,6 +521,7 @@ export function AppleSheetModal({
   maxWidthClass = "max-w-md",
   ariaLabel,
   showHandle = true,
+  showCloseButton = false,
   children,
 }: AppleSheetModalProps) {
   const [mounted, setMounted] = useState(open);
@@ -698,10 +743,12 @@ export function AppleSheetModal({
 
   const radiusClasses =
     variant === "sheet"
-      ? "rounded-t-[1.375rem] sm:rounded-[1.25rem]"
+      ? "rounded-t-[1.375rem] sm:rounded-[1.375rem]"
       : variant === "dialog"
-        ? "rounded-[1.25rem]"
-        : "rounded-t-[1.375rem] sm:rounded-[1.25rem]";
+        ? "rounded-[1.375rem]"
+        : "rounded-t-[1.375rem] sm:rounded-[1.375rem]";
+
+  const isDialogSurface = variant === "dialog" || variant === "adaptive";
 
   return (
     <div
@@ -710,22 +757,27 @@ export function AppleSheetModal({
       aria-modal="true"
       aria-label={ariaLabel}
     >
-      {/* Dimming scrim (no-print) */}
+      {/* Soft frosted blurred scrim (no-print) */}
       <div
         ref={scrimRef}
         onClick={(e) => {
           e.stopPropagation();
           onClose();
         }}
-        className="fixed inset-0 apple-scrim no-print"
-        style={{ transition: prefersReducedMotion() ? "opacity 160ms ease" : undefined }}
+        className="fixed inset-0 no-print"
+        style={{
+          backgroundColor: isDialogSurface ? "rgba(15, 23, 42, 0.28)" : "var(--apple-scrim)",
+          backdropFilter: isDialogSurface ? "blur(8px)" : undefined,
+          WebkitBackdropFilter: isDialogSurface ? "blur(8px)" : undefined,
+          transition: prefersReducedMotion() ? "opacity 160ms ease" : undefined,
+        }}
       />
 
-      {/* Material sheet/dialog surface */}
+      {/* Opaque white card surface (zero background text bleed-through) */}
       <div
         ref={panelRef}
         {...gestureBind}
-        className={`relative z-10 w-full ${maxWidthClass} apple-material-sheet overflow-hidden ${radiusClasses}`}
+        className={`relative z-10 w-full ${maxWidthClass} bg-paper-elevated border border-black/[0.07] shadow-[0_22px_54px_rgba(29,29,31,0.16),0_4px_14px_rgba(29,29,31,0.06)] overflow-hidden ${radiusClasses}`}
         style={{
           willChange: "transform, opacity",
           touchAction: variant === "dialog" ? "auto" : "pan-x",
@@ -735,6 +787,16 @@ export function AppleSheetModal({
           <div className="sm:hidden flex justify-center pt-2 pb-1 no-print" aria-hidden="true">
             <span className="w-9 h-1 rounded-full bg-ink/20" />
           </div>
+        )}
+        {showCloseButton && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-paper-subtle hover:bg-paper-wash text-ink-secondary hover:text-ink flex items-center justify-center apple-pressable apple-hit-target apple-focus-ring transition-colors no-print"
+          >
+            <X className="w-4 h-4" />
+          </button>
         )}
         <div ref={scrollBodyRef} className="max-h-[90dvh] overflow-y-auto">
           {children}
@@ -790,15 +852,14 @@ export function ConfirmDrawer({
               <h3 className="type-title-3 text-ink mt-0.5">{active.title}</h3>
             </div>
           </div>
-          <AppleButton
-            variant="ghost"
-            size="icon"
-            hitPadding
+          <button
+            type="button"
             onClick={onCancel}
             aria-label="Close confirmation"
+            className="w-8 h-8 rounded-full bg-paper-subtle hover:bg-paper-wash text-ink-secondary hover:text-ink flex items-center justify-center shrink-0 apple-pressable apple-hit-target apple-focus-ring transition-colors"
           >
             <X className="w-4 h-4" />
-          </AppleButton>
+          </button>
         </div>
 
         <div className="mt-4 p-4 rounded-[0.875rem] bg-paper/85 border border-rule space-y-2.5">

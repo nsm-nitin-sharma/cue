@@ -1,15 +1,15 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { FileDown, Printer, RotateCcw, Receipt, X } from "lucide-react";
+import { FileDown, Printer, RotateCcw, X, IndianRupee } from "lucide-react";
 import {
   Amount,
   AppleBadge,
   AppleButton,
   AppleCard,
+  AppleInput,
   AppleSegmentedControl,
   AppleSheetModal,
-  StatusPill,
 } from "@/components/ui/LedgerPrimitives";
 import { triggerHaptic } from "@/lib/applePhysics";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
@@ -25,21 +25,38 @@ import type { Sale } from "@/types/cue";
 
 const SALES_FILTERS: { value: TimePeriodFilter; label: string }[] = [
   { value: "today", label: "Today" },
-  { value: "month", label: "This Month" },
-  { value: "prev_month", label: "Prev Month" },
-  { value: "year", label: "This Year" },
-  { value: "all", label: "All Time" },
+  { value: "month", label: "This month" },
+  { value: "prev_month", label: "Last month" },
+  { value: "year", label: "This year" },
+  { value: "all", label: "All time" },
 ];
 
 export function SalesView() {
-  const { sales, customerPayments, products, store, undoReceipt, setPrintableSale, uiTheme } =
-    useCueWorkspace();
-  // Preserve uiTheme subscription while unifying into Apple Silver/White Glass
+  const {
+    sales,
+    customerPayments,
+    customers,
+    products,
+    store,
+    undoReceipt,
+    setPrintableSale,
+    recordManualCustomerPayment,
+    submitCommand,
+    uiTheme,
+  } = useCueWorkspace();
   void uiTheme;
 
   const [period, setPeriod] = useState<TimePeriodFilter>("today");
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
   const [detailAnchorEl, setDetailAnchorEl] = useState<HTMLElement | null>(null);
+
+  // Quick partial/full payment settle modal for Credit/Partial bills
+  const [settleSale, setSettleSale] = useState<Sale | null>(null);
+  const [settleAmount, setSettleAmount] = useState("");
+  const [settleMethod, setSettleMethod] = useState<"cash" | "upi" | "bank">("cash");
+  const [settleBusy, setSettleBusy] = useState(false);
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
+
   const todayYmd = useMemo(() => getTodayIST(), []);
 
   const costByProductId = useMemo(() => {
@@ -94,6 +111,12 @@ export function SalesView() {
       ? Math.min(100, Math.round((summary.revenueCollected / summary.totalBilled) * 100))
       : 100;
 
+  const getSaleCost = (s: Sale) =>
+    s.items.reduce((cAcc, it) => {
+      const cost = costByProductId.get(it.productId);
+      return cost === undefined ? cAcc : cAcc + cost * it.quantity;
+    }, 0);
+
   const getSaleProfit = (s: Sale) =>
     s.items.reduce((pAcc, it) => {
       const cost = costByProductId.get(it.productId);
@@ -110,6 +133,14 @@ export function SalesView() {
           : s.notes?.includes("[BANK]")
             ? "Bank"
             : "Cash";
+
+  const getReceiptPaymentBadge = (s: Sale) => {
+    if (s.paymentStatus === "credit") return { label: "Credit due", isPaid: false };
+    if (s.paymentStatus === "partial") return { label: "Partially paid", isPaid: false };
+    if (s.notes?.includes("[ONLINE]")) return { label: "Paid online", isPaid: true };
+    if (s.notes?.includes("[BANK]")) return { label: "Paid via bank", isPaid: true };
+    return { label: "Paid in cash", isPaid: true };
+  };
 
   const getItemsSummary = (s: Sale) =>
     s.items.length > 0
@@ -128,75 +159,136 @@ export function SalesView() {
     setDetailAnchorEl(null);
   };
 
+  const openSettleModal = (s: Sale) => {
+    const remaining = Math.max(0, s.totalAmount - s.paidAmount);
+    setSettleSale(s);
+    setSettleAmount(String(remaining));
+    setSettleMethod("cash");
+  };
+
+  const closeSettleModal = () => {
+    setSettleSale(null);
+    setSettleAmount("");
+  };
+
+  const handleConfirmSettle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settleSale) return;
+    const amt = Number(settleAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      triggerHaptic("error");
+      return;
+    }
+    setSettleBusy(true);
+    try {
+      const matchedCustomer =
+        (settleSale.customerId && customers.find((c) => c.id === settleSale.customerId)) ||
+        customers.find(
+          (c) => c.name.trim().toLowerCase() === settleSale.customerName.trim().toLowerCase()
+        );
+
+      if (matchedCustomer) {
+        recordManualCustomerPayment(matchedCustomer.id, amt, settleMethod);
+      } else {
+        const methodWord =
+          settleMethod === "upi" ? "online" : settleMethod === "bank" ? "bank" : "cash";
+        await submitCommand(`${settleSale.customerName} paid ${amt} via ${methodWord}`);
+      }
+      triggerHaptic("success");
+      setActionMsg(
+        `Recorded ${formatINR(amt)} payment for ${settleSale.customerName} (${formatShortOp(
+          settleSale.operationId
+        )}).`
+      );
+      closeSettleModal();
+      closeSaleDetail();
+    } finally {
+      setSettleBusy(false);
+    }
+  };
+
   const activePeriodLabel =
-    SALES_FILTERS.find((f) => f.value === period)?.label.toUpperCase() ?? "TODAY";
+    SALES_FILTERS.find((f) => f.value === period)?.label ?? "Today";
+
+  const selectedCost = selectedSale ? getSaleCost(selectedSale) : 0;
+  const selectedProfit = selectedSale ? getSaleProfit(selectedSale) : 0;
+  const selectedBadge = selectedSale ? getReceiptPaymentBadge(selectedSale) : null;
+  const selectedDue = selectedSale
+    ? Math.max(0, selectedSale.totalAmount - selectedSale.paidAmount)
+    : 0;
 
   return (
     <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
       <div className="max-w-[1360px] mx-auto space-y-5">
-        {/* KPI Summary Strip */}
+        {/* 4 Separate White Stat Boxes */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <AppleCard variant="elevated" padding="md" className="flex flex-col justify-between min-h-[6.25rem]">
-            <p className="type-caption font-mono uppercase tracking-[0.08em] text-ink-muted">
+          <div className="bg-paper-elevated border border-rule rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(29,29,31,0.04)] flex flex-col justify-between min-h-[6.5rem]">
+            <p className="text-[0.75rem] font-medium text-ink-secondary">
               Sales · {activePeriodLabel}
             </p>
-            <Amount value={summary.totalBilled} className="type-title-1 type-metric text-ink mt-1 block" />
-            <p className="type-footnote text-ink-muted mt-1.5 truncate">
+            <Amount
+              value={summary.totalBilled}
+              className="text-[1.625rem] sm:text-[1.75rem] leading-tight font-semibold tracking-[-0.025em] text-ink mt-1 block"
+            />
+            <p className="text-[0.75rem] text-ink-muted mt-1.5 truncate">
               {summary.count} active {summary.count === 1 ? "bill" : "bills"}
             </p>
-          </AppleCard>
+          </div>
 
-          <AppleCard variant="elevated" padding="md" className="flex flex-col justify-between min-h-[6.25rem]">
-            <p className="type-caption font-mono uppercase tracking-[0.08em] text-ink-muted">
-              Collected
-            </p>
+          <div className="bg-paper-elevated border border-rule rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(29,29,31,0.04)] flex flex-col justify-between min-h-[6.5rem]">
+            <p className="text-[0.75rem] font-medium text-ink-secondary">Collected</p>
             <Amount
               value={summary.revenueCollected}
-              className="type-title-1 type-metric text-sage mt-1 block"
+              className="text-[1.625rem] sm:text-[1.75rem] leading-tight font-semibold tracking-[-0.025em] text-sage mt-1 block"
             />
-            <div className="mt-2 space-y-1">
-              <div className="h-1.5 w-full rounded-full bg-paper-subtle overflow-hidden">
-                <div className="h-full rounded-full bg-sage transition-all" style={{ width: `${collectedPct}%` }} />
+            <div className="mt-2 space-y-1.5">
+              <div className="h-1.5 w-full rounded-full bg-paper-subtle overflow-hidden flex">
+                <div
+                  className="h-full bg-sage transition-all"
+                  style={{ width: `${collectedPct}%` }}
+                />
+                {collectedPct < 100 && (
+                  <div
+                    className="h-full bg-[#E07A22] transition-all"
+                    style={{ width: `${100 - collectedPct}%` }}
+                  />
+                )}
               </div>
-              <p className="type-caption text-ink-muted">{collectedPct}% collected</p>
+              <p className="text-[0.75rem] text-ink-muted">{collectedPct}% collected</p>
             </div>
-          </AppleCard>
+          </div>
 
-          <AppleCard variant="elevated" padding="md" className="flex flex-col justify-between min-h-[6.25rem]">
-            <p className="type-caption font-mono uppercase tracking-[0.08em] text-ink-muted">
-              Estimated Profit
-            </p>
-            <Amount value={summary.profit} className="type-title-1 type-metric text-sage mt-1 block" />
-            <p className="type-footnote text-ink-muted mt-1.5 truncate">
+          <div className="bg-paper-elevated border border-rule rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(29,29,31,0.04)] flex flex-col justify-between min-h-[6.5rem]">
+            <p className="text-[0.75rem] font-medium text-ink-secondary">Estimated profit</p>
+            <Amount
+              value={summary.profit}
+              className="text-[1.625rem] sm:text-[1.75rem] leading-tight font-semibold tracking-[-0.025em] text-sage mt-1 block"
+            />
+            <p className="text-[0.75rem] text-ink-muted mt-1.5 truncate">
               Net margin across billed items
             </p>
-          </AppleCard>
+          </div>
 
-          <AppleCard variant="elevated" padding="md" className="flex flex-col justify-between min-h-[6.25rem]">
-            <p className="type-caption font-mono uppercase tracking-[0.08em] text-ink-muted">
-              Credit Due
-            </p>
+          <div className="bg-paper-elevated border border-rule rounded-2xl p-4 sm:p-5 shadow-[0_1px_2px_rgba(29,29,31,0.04)] flex flex-col justify-between min-h-[6.5rem]">
+            <p className="text-[0.75rem] font-medium text-ink-secondary">Credit due</p>
             <Amount
               value={summary.creditPending}
-              className={`type-title-1 type-metric mt-1 block ${
-                summary.creditPending > 0 ? "text-ochre" : "text-ink"
+              className={`text-[1.625rem] sm:text-[1.75rem] leading-tight font-semibold tracking-[-0.025em] mt-1 block ${
+                summary.creditPending > 0 ? "text-[#B25E09]" : "text-ink"
               }`}
             />
-            <p className="type-footnote text-ink-muted mt-1.5 truncate">
+            <p className="text-[0.75rem] text-ink-muted mt-1.5 truncate">
               Unpaid balance in period
             </p>
-          </AppleCard>
+          </div>
         </section>
 
-        {/* Header & Period Filter */}
+        {/* Header & Period Segmented Pill */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
           <div>
-            <p className="type-caption font-mono uppercase tracking-[0.08em] text-vermilion">
-              Revenue, Profit &amp; Credit Billing
-            </p>
-            <h1 className="type-title-1 text-ink mt-0.5">Sales Ledger</h1>
-            <p className="type-subheadline text-ink-secondary mt-0.5">
-              Collected revenue (Cash &amp; Online), pending credit, and margin per bill.
+            <h1 className="text-[1.75rem] font-semibold tracking-[-0.025em] text-ink">Sales</h1>
+            <p className="text-[0.875rem] text-ink-secondary mt-0.5">
+              Collected revenue, pending credit, and margin per bill.
             </p>
           </div>
 
@@ -210,10 +302,27 @@ export function SalesView() {
           </div>
         </div>
 
+        {actionMsg && (
+          <div className="rounded-xl bg-paper-elevated border border-rule px-4 py-2.5 flex items-center justify-between gap-3 text-[0.8125rem] text-ink-secondary shadow-sm">
+            <span>{actionMsg}</span>
+            <button
+              type="button"
+              onClick={() => setActionMsg(null)}
+              className="text-[0.75rem] font-medium text-ink-muted hover:text-ink"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {/* Mobile & Tablet Card Layout (<1024px) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
           {filteredSales.length === 0 && todayPriorCollections.length === 0 && (
-            <AppleCard variant="elevated" padding="lg" className="md:col-span-2 text-center type-subheadline text-ink-muted">
+            <AppleCard
+              variant="elevated"
+              padding="lg"
+              className="md:col-span-2 text-center type-subheadline text-ink-muted"
+            >
               No sales recorded for this period yet.
             </AppleCard>
           )}
@@ -223,21 +332,21 @@ export function SalesView() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="type-headline text-ink">{p.customerName}</h3>
-                  <p className="type-caption font-mono text-ink-muted">
-                    {p.transactionDate} · {formatShortOp(p.operationId)}
+                  <p className="text-[0.75rem] font-mono text-ink-muted">
+                    {formatShortOp(p.operationId)} · {p.transactionDate}
                   </p>
                 </div>
                 <AppleBadge tone="sage" dot size="sm">
-                  settled
+                  Settled
                 </AppleBadge>
               </div>
               <p className="type-subheadline text-ink-secondary">
                 Credit payment collected (earlier due)
               </p>
               <div className="flex items-center justify-between pt-2 border-t border-rule">
-                <StatusPill tone="sage">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[0.75rem] font-medium bg-sage-soft text-sage border border-sage/20">
                   {p.paymentMethod === "upi" ? "Online" : p.paymentMethod === "bank" ? "Bank" : "Cash"}
-                </StatusPill>
+                </span>
                 <Amount value={p.priorCollected} className="type-headline font-semibold text-ink" />
               </div>
               <div className="flex justify-end pt-1">
@@ -259,12 +368,17 @@ export function SalesView() {
 
           {filteredSales.map((s) => {
             const rowProfit = getSaleProfit(s);
+            const hasDue =
+              s.status !== "voided" &&
+              s.paymentStatus !== "paid" &&
+              s.totalAmount - s.paidAmount > 0;
+            const isVoided = s.status === "voided";
             return (
               <AppleCard
                 key={`m-sale-${s.id}`}
                 variant="elevated"
                 padding="md"
-                className="space-y-3"
+                className={`space-y-3 ${isVoided ? "opacity-60" : ""}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <button
@@ -273,22 +387,19 @@ export function SalesView() {
                     className="text-left min-w-0 flex-1 apple-pressable apple-focus-ring rounded-md"
                   >
                     <h3 className="type-headline text-ink truncate">{s.customerName}</h3>
-                    <p className="type-caption font-mono text-ink-muted">
-                      {s.transactionDate} · {formatShortOp(s.operationId)}
+                    <p className="text-[0.75rem] font-mono text-ink-muted">
+                      {formatShortOp(s.operationId)} · {s.transactionDate}
                     </p>
                   </button>
-                  <StatusPill
-                    tone={
-                      s.status === "active"
-                        ? "sage"
-                        : s.status === "corrected"
-                          ? "ochre"
-                          : "neutral"
-                    }
-                    dot
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[0.75rem] font-medium border shrink-0 ${
+                      s.paymentStatus === "paid"
+                        ? "bg-sage-soft text-sage border-sage/20"
+                        : "bg-[#FFF4EC] text-[#B25E09] border-[#F0C8A0]"
+                    }`}
                   >
-                    {s.status}
-                  </StatusPill>
+                    {getPaymentLabel(s)}
+                  </span>
                 </div>
 
                 <p className="type-subheadline text-ink-secondary line-clamp-2">
@@ -296,22 +407,32 @@ export function SalesView() {
                 </p>
 
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-rule">
-                  <StatusPill tone={s.paymentStatus === "paid" ? "sage" : "ochre"}>
-                    {getPaymentLabel(s)}
-                  </StatusPill>
+                  <div>
+                    <p className="text-[0.75rem] text-ink-muted">Total</p>
+                    <Amount value={s.totalAmount} className="type-headline font-semibold text-ink" />
+                  </div>
                   <div className="text-right">
-                    <Amount value={s.totalAmount} className="type-headline font-semibold text-ink block" />
-                    <span className="type-caption text-ink-muted">
-                      Profit{" "}
-                      <Amount
-                        value={rowProfit}
-                        className={rowProfit >= 0 ? "text-sage" : "text-crimson"}
-                      />
-                    </span>
+                    <p className="text-[0.75rem] text-ink-muted">Profit</p>
+                    <Amount
+                      value={rowProfit}
+                      className={`text-[0.875rem] font-medium ${
+                        rowProfit >= 0 ? "text-sage" : "text-crimson"
+                      }`}
+                    />
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
+                  {hasDue && (
+                    <button
+                      type="button"
+                      onClick={() => openSettleModal(s)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[0.75rem] font-medium bg-[#FFF4EC] hover:bg-[#FFE8D6] text-[#B25E09] border border-[#F0C8A0] apple-pressable"
+                    >
+                      <IndianRupee className="w-3 h-3" />
+                      <span>Record payment</span>
+                    </button>
+                  )}
                   <AppleButton
                     variant="secondary"
                     size="sm"
@@ -322,7 +443,7 @@ export function SalesView() {
                     }}
                   >
                     <Printer className="w-3 h-3" />
-                    <span>Bill</span>
+                    <span>Print</span>
                   </AppleButton>
                   <AppleButton
                     variant="secondary"
@@ -336,7 +457,7 @@ export function SalesView() {
                     <FileDown className="w-3 h-3" />
                     <span>PDF</span>
                   </AppleButton>
-                  {s.status !== "voided" && (
+                  {!isVoided && (
                     <AppleButton
                       variant="ghost"
                       size="sm"
@@ -358,161 +479,188 @@ export function SalesView() {
         </div>
 
         {/* Desktop Table (>=1024px) */}
-        <AppleCard variant="elevated" padding="none" className="hidden lg:block overflow-hidden">
+        <div className="hidden lg:block bg-paper-elevated border border-rule rounded-2xl shadow-[0_1px_2px_rgba(29,29,31,0.04)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-rule bg-paper-subtle/70 type-caption font-mono uppercase tracking-[0.06em] text-ink-muted">
-                  <th className="py-3 px-4">Biz Date</th>
+                <tr className="border-b border-rule bg-paper-subtle/60 text-[0.6875rem] font-mono uppercase tracking-[0.06em] text-ink-muted">
                   <th className="py-3 px-4">Customer</th>
                   <th className="py-3 px-4">Items</th>
                   <th className="py-3 px-4">Payment</th>
                   <th className="py-3 px-4 text-right">Total</th>
                   <th className="py-3 px-4 text-right">Profit</th>
-                  <th className="py-3 px-4 text-right">Status</th>
                   <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-rule type-callout">
+              <tbody className="divide-y divide-rule">
                 {filteredSales.length === 0 && todayPriorCollections.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="py-10 px-4 text-center type-subheadline text-ink-muted">
+                    <td colSpan={6} className="py-12 px-4 text-center text-[0.875rem] text-ink-muted">
                       No sales recorded for this period yet.
                     </td>
                   </tr>
                 )}
+
                 {todayPriorCollections.map((p) => (
                   <tr key={`pay-${p.id}`} className="hover:bg-paper-subtle/40 transition-colors">
                     <td className="py-3.5 px-4">
-                      <p className="font-mono type-footnote text-ink">{p.transactionDate}</p>
-                      <p className="font-mono type-caption text-ink-muted">{formatShortOp(p.operationId)}</p>
+                      <p className="text-[0.875rem] font-medium text-ink">{p.customerName}</p>
+                      <p className="text-[0.75rem] font-mono text-ink-muted mt-0.5">
+                        {formatShortOp(p.operationId)} · {p.transactionDate}
+                      </p>
                     </td>
-                    <td className="py-3.5 px-4 font-medium text-ink">{p.customerName}</td>
-                    <td className="py-3.5 px-4 type-footnote text-ink-secondary">
+                    <td className="py-3.5 px-4 text-[0.8125rem] text-ink-secondary">
                       Credit payment collected (earlier due)
                     </td>
                     <td className="py-3.5 px-4">
-                      <StatusPill tone="sage">
-                        {p.paymentMethod === "upi" ? "Online" : p.paymentMethod === "bank" ? "Bank" : "Cash"}
-                      </StatusPill>
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[0.75rem] font-medium bg-sage-soft text-sage border border-sage/20">
+                        {p.paymentMethod === "upi"
+                          ? "Online"
+                          : p.paymentMethod === "bank"
+                            ? "Bank"
+                            : "Cash"}
+                      </span>
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <Amount value={p.priorCollected} className="font-semibold text-ink" />
+                      <Amount value={p.priorCollected} className="text-[0.875rem] font-semibold text-ink" />
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <Amount value={0} className="type-footnote font-medium text-ink-muted" />
+                      <Amount value={0} className="text-[0.8125rem] text-ink-muted" />
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <StatusPill tone="sage" dot>
-                        settled
-                      </StatusPill>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <AppleButton
-                        variant="secondary"
-                        size="sm"
-                        hitPadding
+                      <button
+                        type="button"
                         onClick={() => {
                           triggerHaptic("warning");
                           undoReceipt(p.operationId);
                         }}
+                        title="Reverse settlement"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[0.75rem] font-medium bg-paper-subtle hover:bg-crimson-soft text-ink-secondary hover:text-crimson border border-rule transition-colors"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>Reverse</span>
-                      </AppleButton>
+                      </button>
                     </td>
                   </tr>
                 ))}
+
                 {filteredSales.map((s) => {
                   const rowProfit = getSaleProfit(s);
+                  const hasDue =
+                    s.status !== "voided" &&
+                    s.paymentStatus !== "paid" &&
+                    s.totalAmount - s.paidAmount > 0;
+                  const isVoided = s.status === "voided";
                   return (
-                    <tr key={s.id} className="hover:bg-paper-subtle/40 transition-colors">
-                      <td className="py-3.5 px-4">
-                        <p className="font-mono type-footnote text-ink">{s.transactionDate}</p>
-                        <p className="font-mono type-caption text-ink-muted">{formatShortOp(s.operationId)}</p>
-                      </td>
+                    <tr
+                      key={s.id}
+                      className={`hover:bg-paper-subtle/40 transition-colors ${
+                        isVoided ? "opacity-55" : ""
+                      }`}
+                    >
                       <td className="py-3.5 px-4">
                         <button
                           type="button"
                           onClick={(e) => openSaleDetail(s, e.currentTarget)}
-                          className="font-medium text-ink hover:text-vermilion text-left apple-pressable apple-focus-ring rounded"
+                          className="text-left apple-pressable apple-focus-ring rounded group"
                         >
-                          {s.customerName}
+                          <p className="text-[0.875rem] font-medium text-ink group-hover:text-[#0071E3] transition-colors">
+                            {s.customerName}
+                            {isVoided && (
+                              <span className="ml-2 text-[0.6875rem] font-normal text-ink-muted">
+                                (Reversed)
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[0.75rem] font-mono text-ink-muted mt-0.5">
+                            {formatShortOp(s.operationId)} · {s.transactionDate}
+                          </p>
                         </button>
                       </td>
-                      <td className="py-3.5 px-4 type-footnote text-ink-secondary max-w-[20rem]">
-                        {getItemsSummary(s)}
+
+                      <td className="py-3.5 px-4 text-[0.8125rem] text-ink-secondary max-w-[22rem]">
+                        <p className="line-clamp-2">{getItemsSummary(s)}</p>
                       </td>
-                      <td className="py-3.5 px-4">
-                        <StatusPill tone={s.paymentStatus === "paid" ? "sage" : "ochre"}>
+
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[0.75rem] font-medium border ${
+                            s.paymentStatus === "paid"
+                              ? "bg-sage-soft text-sage border-sage/20"
+                              : "bg-[#FFF4EC] text-[#B25E09] border-[#F0C8A0]"
+                          }`}
+                        >
                           {getPaymentLabel(s)}
-                        </StatusPill>
+                        </span>
                       </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <Amount value={s.totalAmount} className="font-semibold text-ink" />
+
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <Amount value={s.totalAmount} className="text-[0.875rem] font-semibold text-ink" />
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <Amount
                           value={rowProfit}
-                          className={`type-footnote font-medium ${rowProfit >= 0 ? "text-sage" : "text-crimson"}`}
+                          className={`text-[0.8125rem] font-medium ${
+                            rowProfit >= 0 ? "text-sage" : "text-crimson"
+                          }`}
                         />
                       </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <StatusPill
-                          tone={
-                            s.status === "active"
-                              ? "sage"
-                              : s.status === "corrected"
-                                ? "ochre"
-                                : "neutral"
-                          }
-                          dot
-                        >
-                          {s.status}
-                        </StatusPill>
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <AppleButton
-                            variant="secondary"
-                            size="sm"
-                            hitPadding
+
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {hasDue && (
+                            <button
+                              type="button"
+                              onClick={() => openSettleModal(s)}
+                              className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[0.75rem] font-medium bg-[#FFF4EC] hover:bg-[#FFE8D6] text-[#B25E09] border border-[#F0C8A0] transition-colors apple-pressable"
+                            >
+                              <span>Record payment</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
                             onClick={() => {
                               triggerHaptic("light");
                               setPrintableSale(s);
                             }}
-                            title="80mm Thermal Receipt & WhatsApp Share"
+                            title="Print thermal bill"
+                            aria-label={`Print bill for ${s.customerName}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[0.75rem] font-medium bg-paper-subtle hover:bg-paper-wash text-ink border border-rule transition-colors apple-pressable"
                           >
                             <Printer className="w-3 h-3" />
-                            <span>Bill</span>
-                          </AppleButton>
-                          <AppleButton
-                            variant="secondary"
-                            size="sm"
-                            hitPadding
+                            <span>Print</span>
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => {
                               triggerHaptic("light");
                               exportSaleBillAsPdf(s, { name: store.name, city: store.city });
                             }}
-                            title="Print / Export PDF Bill"
+                            title="Export PDF bill"
+                            aria-label={`Export PDF for ${s.customerName}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[0.75rem] font-medium bg-paper-subtle hover:bg-paper-wash text-ink border border-rule transition-colors apple-pressable"
                           >
                             <FileDown className="w-3 h-3" />
                             <span>PDF</span>
-                          </AppleButton>
-                          {s.status !== "voided" && (
-                            <AppleButton
-                              variant="ghost"
-                              size="sm"
-                              hitPadding
+                          </button>
+
+                          {!isVoided && (
+                            <button
+                              type="button"
                               onClick={() => {
                                 triggerHaptic("warning");
                                 undoReceipt(s.operationId);
                               }}
-                              className="text-ink-muted hover:text-crimson"
+                              title="Reverse bill"
+                              aria-label={`Reverse bill for ${s.customerName}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[0.75rem] font-medium bg-paper-subtle hover:bg-crimson-soft text-ink-muted hover:text-crimson border border-rule transition-colors apple-pressable"
                             >
                               <RotateCcw className="w-3 h-3" />
                               <span>Reverse</span>
-                            </AppleButton>
+                            </button>
                           )}
                         </div>
                       </td>
@@ -522,49 +670,64 @@ export function SalesView() {
               </tbody>
             </table>
           </div>
-        </AppleCard>
+        </div>
 
-        {/* Sale Detail Sheet Modal */}
+        {/* Centered Blurred Sales Receipt Modal (Page 7) */}
         <AppleSheetModal
           open={Boolean(selectedSale)}
           onClose={closeSaleDetail}
           anchorEl={detailAnchorEl}
-          variant="adaptive"
+          variant="dialog"
           maxWidthClass="max-w-lg"
-          ariaLabel={selectedSale ? `Sale details for ${selectedSale.customerName}` : "Sale details"}
+          ariaLabel={
+            selectedSale ? `Sales receipt for ${selectedSale.customerName}` : "Sales receipt"
+          }
         >
-          {selectedSale && (
+          {selectedSale && selectedBadge && (
             <div className="p-5 sm:p-6 space-y-4">
+              {/* Modal Header */}
               <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-[0.6875rem] bg-vermilion-soft text-vermilion flex items-center justify-center border border-vermilion/20 shrink-0">
-                    <Receipt className="w-4 h-4" />
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[0.8125rem] font-mono font-medium text-ink-secondary">
+                      Bill {formatShortOp(selectedSale.operationId)}
+                    </span>
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[0.75rem] font-medium border ${
+                        selectedBadge.isPaid
+                          ? "bg-sage-soft text-sage border-sage/20"
+                          : "bg-[#FFF4EC] text-[#B25E09] border-[#F0C8A0]"
+                      }`}
+                    >
+                      {selectedBadge.label}
+                    </span>
                   </div>
-                  <div>
-                    <p className="type-caption font-mono uppercase tracking-[0.06em] text-vermilion">
-                      {selectedSale.transactionDate} · {formatShortOp(selectedSale.operationId)}
-                    </p>
-                    <h2 className="type-title-3 text-ink mt-0.5">{selectedSale.customerName}</h2>
-                  </div>
+                  <h2 className="text-[1.375rem] font-semibold tracking-[-0.02em] text-ink">
+                    {selectedSale.customerName}
+                  </h2>
+                  <p className="text-[0.8125rem] text-ink-muted">
+                    {store.name} · {selectedSale.transactionDate}
+                  </p>
                 </div>
-                <AppleButton
-                  variant="ghost"
-                  size="icon"
-                  hitPadding
+
+                <button
+                  type="button"
                   onClick={closeSaleDetail}
-                  aria-label="Close sale details"
+                  aria-label="Close sales receipt"
+                  className="w-8 h-8 rounded-full bg-paper-subtle hover:bg-paper-wash text-ink-secondary hover:text-ink inline-flex items-center justify-center transition-colors apple-pressable apple-focus-ring shrink-0"
                 >
                   <X className="w-4 h-4" />
-                </AppleButton>
+                </button>
               </div>
 
-              <div className="rounded-[0.875rem] bg-paper/85 border border-rule p-4 space-y-2.5">
+              {/* Item Lines & Total */}
+              <div className="border-t border-b border-rule py-3.5 space-y-2.5">
                 {selectedSale.items.length > 0 ? (
                   <div className="space-y-2">
                     {selectedSale.items.map((it, idx) => (
                       <div
                         key={`${it.productId}-${idx}`}
-                        className="flex items-center justify-between gap-2 type-subheadline"
+                        className="flex items-center justify-between gap-3 text-[0.875rem]"
                       >
                         <span className="text-ink">
                           {it.quantity} {it.unit} × {it.productName}
@@ -577,60 +740,199 @@ export function SalesView() {
                     ))}
                   </div>
                 ) : (
-                  <p className="type-subheadline text-ink-secondary">
+                  <p className="text-[0.875rem] text-ink-secondary">
                     {getItemsSummary(selectedSale)}
                   </p>
                 )}
 
                 <div className="pt-2.5 border-t border-rule flex items-center justify-between">
-                  <span className="type-footnote text-ink-secondary">Total Billed</span>
-                  <Amount value={selectedSale.totalAmount} className="type-title-3 text-ink" />
+                  <span className="text-[0.875rem] font-semibold text-ink">Total</span>
+                  <Amount
+                    value={selectedSale.totalAmount}
+                    className="text-[1.125rem] font-semibold text-ink"
+                  />
                 </div>
-                <div className="flex items-center justify-between type-footnote">
-                  <span className="text-ink-secondary">Paid ({getPaymentLabel(selectedSale)})</span>
-                  <Amount value={selectedSale.paidAmount} className="text-sage font-medium" />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                <AppleButton
-                  variant="secondary"
-                  size="md"
-                  onClick={() => {
-                    triggerHaptic("light");
-                    setPrintableSale(selectedSale);
-                  }}
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Thermal Bill</span>
-                </AppleButton>
-                <AppleButton
-                  variant="secondary"
-                  size="md"
-                  onClick={() => {
-                    triggerHaptic("light");
-                    exportSaleBillAsPdf(selectedSale, { name: store.name, city: store.city });
-                  }}
-                >
-                  <FileDown className="w-3.5 h-3.5" />
-                  <span>Export PDF</span>
-                </AppleButton>
-                {selectedSale.status !== "voided" && (
-                  <AppleButton
-                    variant="destructive"
-                    size="md"
-                    onClick={() => {
-                      triggerHaptic("warning");
-                      undoReceipt(selectedSale.operationId);
-                      closeSaleDetail();
-                    }}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reverse</span>
-                  </AppleButton>
+                {selectedDue > 0 && (
+                  <div className="flex items-center justify-between text-[0.8125rem]">
+                    <span className="text-ink-secondary">Balance due</span>
+                    <Amount value={selectedDue} className="font-semibold text-[#B25E09]" />
+                  </div>
                 )}
               </div>
+
+              {/* Inner Grey Cost & Profit Box */}
+              <div className="space-y-2">
+                <div className="rounded-xl bg-paper-subtle/75 border border-rule px-4 py-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-[0.8125rem]">
+                    <span className="text-ink-secondary">Cost</span>
+                    <Amount value={selectedCost} className="text-ink-secondary" />
+                  </div>
+                  <div className="flex items-center justify-between text-[0.875rem]">
+                    <span className="font-medium text-ink">Your profit</span>
+                    <Amount
+                      value={selectedProfit}
+                      className={`font-semibold ${
+                        selectedProfit >= 0 ? "text-sage" : "text-crimson"
+                      }`}
+                    />
+                  </div>
+                </div>
+                <p className="text-[0.75rem] text-ink-muted text-center">
+                  Cost and profit are never printed on the bill.
+                </p>
+              </div>
+
+              {/* Modal Actions (no Partial refund) */}
+              <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  {selectedSale.status !== "voided" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic("warning");
+                        undoReceipt(selectedSale.operationId);
+                        closeSaleDetail();
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[0.8125rem] font-medium text-crimson hover:bg-crimson-soft transition-colors apple-pressable"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Reverse full bill</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedSale.status !== "voided" && selectedDue > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => openSettleModal(selectedSale)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.8125rem] font-medium bg-[#FFF4EC] hover:bg-[#FFE8D6] text-[#B25E09] border border-[#F0C8A0] transition-colors apple-pressable"
+                    >
+                      <IndianRupee className="w-3.5 h-3.5" />
+                      <span>Record payment</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic("light");
+                      exportSaleBillAsPdf(selectedSale, { name: store.name, city: store.city });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[0.8125rem] font-medium bg-paper-subtle hover:bg-paper-wash text-ink border border-rule transition-colors apple-pressable"
+                  >
+                    <FileDown className="w-3.5 h-3.5" />
+                    <span>PDF</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic("light");
+                      setPrintableSale(selectedSale);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[0.8125rem] font-medium bg-[#1D1D1F] hover:bg-[#1D1D1F]/90 text-white shadow-sm transition-colors apple-pressable"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print bill</span>
+                  </button>
+                </div>
+              </div>
             </div>
+          )}
+        </AppleSheetModal>
+
+        {/* Quick Partial/Full Payment Settle Modal for Credit Bills */}
+        <AppleSheetModal
+          open={Boolean(settleSale)}
+          onClose={closeSettleModal}
+          variant="dialog"
+          maxWidthClass="max-w-md"
+          ariaLabel="Record payment"
+        >
+          {settleSale && (
+            <form onSubmit={handleConfirmSettle} className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[0.75rem] font-mono text-ink-muted">
+                    Bill {formatShortOp(settleSale.operationId)}
+                  </p>
+                  <h2 className="text-[1.25rem] font-semibold tracking-[-0.02em] text-ink mt-0.5">
+                    Record payment · {settleSale.customerName}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeSettleModal}
+                  aria-label="Close record payment"
+                  className="w-8 h-8 rounded-full bg-paper-subtle hover:bg-paper-wash text-ink-secondary inline-flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="rounded-xl bg-paper-subtle/75 border border-rule px-4 py-3 flex items-center justify-between text-[0.8125rem]">
+                <span className="text-ink-secondary">Remaining due</span>
+                <Amount
+                  value={Math.max(0, settleSale.totalAmount - settleSale.paidAmount)}
+                  className="font-semibold text-[#B25E09]"
+                />
+              </div>
+
+              <AppleInput
+                label="Payment amount (₹)"
+                type="number"
+                min="1"
+                max={Math.max(1, settleSale.totalAmount - settleSale.paidAmount)}
+                step="any"
+                required
+                autoFocus
+                value={settleAmount}
+                onChange={(e) => setSettleAmount(e.target.value)}
+                className="font-mono tabular-nums"
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSettleAmount(
+                        String(Math.max(0, settleSale.totalAmount - settleSale.paidAmount))
+                      )
+                    }
+                    className="px-2.5 py-1 rounded-full text-[0.75rem] font-medium bg-paper-subtle hover:bg-paper-wash text-ink border border-rule"
+                  >
+                    Full due
+                  </button>
+                }
+              />
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[0.75rem] font-medium text-ink-secondary">Method</span>
+                <AppleSegmentedControl<"cash" | "upi" | "bank">
+                  ariaLabel="Payment method"
+                  size="sm"
+                  value={settleMethod}
+                  onChange={setSettleMethod}
+                  options={[
+                    { value: "cash", label: "Cash" },
+                    { value: "upi", label: "Online" },
+                    { value: "bank", label: "Bank" },
+                  ]}
+                />
+              </div>
+
+              <div className="pt-2 border-t border-rule flex items-center justify-end gap-2">
+                <AppleButton variant="secondary" size="md" onClick={closeSettleModal}>
+                  Cancel
+                </AppleButton>
+                <button
+                  type="submit"
+                  disabled={settleBusy}
+                  className="inline-flex items-center justify-center rounded-full bg-[#1D1D1F] hover:bg-[#1D1D1F]/90 text-white px-5 py-2 text-[0.8125rem] font-medium shadow-sm disabled:opacity-50"
+                >
+                  {settleBusy ? "Recording…" : "Record payment"}
+                </button>
+              </div>
+            </form>
           )}
         </AppleSheetModal>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { RotateCcw, ShieldCheck, ShieldAlert, Clock, History, FileDown, CheckCircle2 } from "lucide-react";
+import { RotateCcw, ShieldCheck, ShieldAlert, Clock, History, FileDown, Check } from "lucide-react";
 import { formatINR, formatShortOp } from "@/lib/format";
 import { exportReceiptSlipAsPdf } from "@/lib/pdfBill";
 import { triggerHaptic } from "@/lib/applePhysics";
@@ -13,18 +13,18 @@ function parseShelfDelta(value: string): { before: number; after: number; text: 
   if (!m) return null;
   const before = Number(m[1]);
   const after = Number(m[2]);
-  return { before, after, text: `${m[1]}→${m[2]}` };
+  return { before, after, text: `${m[1]} → ${m[2]}` };
 }
 
 function ShelfMeter({ after }: { after: number }) {
   const filled = Math.max(0, Math.min(10, Math.round(after)));
   return (
-    <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+    <span className="inline-flex items-center gap-[3px]" aria-hidden="true">
       {Array.from({ length: 10 }).map((_, idx) => (
         <span
           key={idx}
-          className={`w-[5px] h-2.5 rounded-[2px] ${
-            idx < filled ? "bg-ink" : "bg-rule"
+          className={`w-[5px] h-3 rounded-[1.5px] transition-colors ${
+            idx < filled ? "bg-[#1D1D1F]" : "bg-[#E5E5EA]"
           }`}
         />
       ))}
@@ -162,45 +162,59 @@ export function ReceiptSlipCard({
     }
 
     return (
-      <div className="receipt-slip mt-2.5 max-w-2xl rounded-[1rem] apple-material-card overflow-hidden animate-slip-in">
+      <div className="mt-2.5 max-w-2xl rounded-[1rem] bg-white border border-black/[0.07] shadow-[0_2px_10px_rgba(29,29,31,0.05)] overflow-hidden animate-slip-in">
         {/* Header */}
-        <div className="px-4 py-2.5 border-b border-rule/80 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="px-4 py-3 border-b border-black/[0.05] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             {receipt.status === "blocked" ? (
-              <ShieldAlert className="w-4 h-4 text-crimson shrink-0" />
+              <span className="w-5 h-5 rounded-full bg-crimson-soft text-crimson flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-3 h-3" />
+              </span>
             ) : receipt.status === "pending_sync" ? (
-              <Clock className="w-4 h-4 text-ochre shrink-0" />
+              <span className="w-5 h-5 rounded-full bg-ochre-soft text-ochre flex items-center justify-center shrink-0">
+                <Clock className="w-3 h-3" />
+              </span>
             ) : (
-              <CheckCircle2 className="w-4 h-4 text-sage shrink-0" />
+              <span className="w-5 h-5 rounded-full bg-[#E8F8EE] text-[#1C8742] flex items-center justify-center shrink-0">
+                <Check className="w-3 h-3 stroke-[2.75]" />
+              </span>
             )}
             <div className="flex flex-wrap items-baseline gap-x-2 min-w-0">
-              <h4 className="type-subheadline font-semibold text-ink tracking-tight truncate">
+              <h4 className="type-subheadline font-semibold text-[#1D1D1F] tracking-tight truncate">
                 {receipt.title}
               </h4>
-              <span className="text-[11px] text-ink-secondary truncate">{receipt.subtitle}</span>
+              {receipt.subtitle && (
+                <span className="text-[12px] text-[#6E6E73] truncate">· {receipt.subtitle}</span>
+              )}
             </div>
           </div>
 
-          <StatusPill tone={pillTone}>{statusLabel}</StatusPill>
+          <StatusPill tone={pillTone} className="rounded-full px-2.5 py-0.5">
+            {statusLabel}
+          </StatusPill>
         </div>
 
-        {/* 4-column Ledger Metric Row */}
+        {/* 3-col Ledger Metric Grid (Qty, Rate, Shelf with 10 solid vertical blocks) */}
         {cells.length > 0 && (
-          <div className="px-4 py-3 grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+          <div
+            className={`px-4 py-3.5 grid gap-4 items-end ${
+              cells.length <= 3 ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4"
+            }`}
+          >
             {cells.map((cell, idx) => (
               <div key={idx} className="min-w-0">
-                <p className="text-[10px] font-mono uppercase tracking-wider text-ink-muted truncate">
+                <p className="text-[10px] font-mono uppercase tracking-[0.06em] text-[#86868B] truncate">
                   {cell.label}
                 </p>
                 {cell.shelfAfter !== undefined ? (
-                  <div className="mt-1 flex items-center gap-1.5">
+                  <div className="mt-1.5 flex items-center gap-2 flex-wrap">
                     <ShelfMeter after={cell.shelfAfter} />
-                    <span className="text-[11px] font-mono font-medium text-ink-secondary tabular-nums">
+                    <span className="text-[11px] font-mono font-medium text-[#6E6E73] tabular-nums">
                       {cell.value}
                     </span>
                   </div>
                 ) : (
-                  <p className="type-subheadline font-semibold text-ink tabular-nums mt-0.5 truncate">
+                  <p className="type-subheadline font-semibold text-[#1D1D1F] tabular-nums mt-1 truncate">
                     {cell.value}
                   </p>
                 )}
@@ -210,8 +224,8 @@ export function ReceiptSlipCard({
         )}
 
         {/* Footer */}
-        <div className="px-4 py-2.5 bg-paper-subtle/60 border-t border-rule/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <div className="flex items-center gap-2 font-mono text-ink-muted">
+        <div className="px-4 py-2.5 bg-[#F9F9FB] border-t border-black/[0.05] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-1.5 font-mono text-[#86868B]">
             <span>{formatShortOp(receipt.operationId)}</span>
             <span>·</span>
             <span>{receipt.transactionDate}</span>
@@ -219,7 +233,7 @@ export function ReceiptSlipCard({
 
           <div className="flex items-center gap-2 flex-wrap">
             {receipt.amountINR !== undefined && (
-              <span className="text-[15px] font-mono font-bold type-metric text-ink mr-1">
+              <span className="text-[15px] font-mono font-bold type-metric text-[#1D1D1F] mr-1">
                 {formatINR(receipt.amountINR)}
               </span>
             )}
@@ -230,10 +244,10 @@ export function ReceiptSlipCard({
                   triggerHaptic("selection");
                   exportReceiptSlipAsPdf(receipt, { name: storeName, city: storeCity });
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[0.5rem] apple-material-pill apple-pressable apple-hit-target apple-focus-ring text-ink font-medium"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:bg-[#F5F5F7] apple-pressable apple-hit-target apple-focus-ring text-[#1D1D1F] font-medium"
                 title="Print / Save Bill as PDF"
               >
-                <FileDown className="w-3 h-3 text-ink-secondary" />
+                <FileDown className="w-3 h-3 text-[#6E6E73]" />
                 PDF
               </button>
             )}
@@ -244,7 +258,7 @@ export function ReceiptSlipCard({
                   triggerHaptic("selection");
                   setShowAudit((v) => !v);
                 }}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-[0.5rem] hover:bg-paper-elevated text-ink-secondary apple-pressable apple-hit-target apple-focus-ring transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full hover:bg-black/[0.04] text-[#6E6E73] apple-pressable apple-hit-target apple-focus-ring transition-colors"
               >
                 <History className="w-3 h-3" />
                 Audit ({receipt.auditTrail.length})
@@ -257,9 +271,9 @@ export function ReceiptSlipCard({
                   triggerHaptic("medium");
                   onUndo(receipt.operationId);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[0.5rem] apple-material-pill apple-pressable apple-hit-target apple-focus-ring text-ink font-medium"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-black/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:bg-[#F5F5F7] apple-pressable apple-hit-target apple-focus-ring text-[#1D1D1F] font-medium"
               >
-                <RotateCcw className="w-3 h-3 text-ink-secondary" />
+                <RotateCcw className="w-3 h-3 text-[#6E6E73]" />
                 Reverse
               </button>
             )}
@@ -267,13 +281,13 @@ export function ReceiptSlipCard({
         </div>
 
         {showAudit && receipt.auditTrail && (
-          <div className="px-4 py-2 border-t border-rule/80 bg-paper-elevated/70 space-y-1 text-[11px] text-ink-secondary">
+          <div className="px-4 py-2 border-t border-black/[0.05] bg-[#F5F5F7]/70 space-y-1 text-[11px] text-[#6E6E73]">
             {receipt.auditTrail.map((a, i) => (
               <div key={i} className="flex items-center justify-between gap-2 font-mono">
                 <span className="truncate">
                   [{a.timestamp}] {a.action}
                 </span>
-                <span className="text-ink-muted truncate">{a.summary}</span>
+                <span className="text-[#86868B] truncate">{a.summary}</span>
               </div>
             ))}
           </div>
