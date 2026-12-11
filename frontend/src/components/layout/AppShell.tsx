@@ -839,9 +839,9 @@ export function AppShell({
       {/* Main Column Wrapper */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 relative">
         {/* Top Translucent Floating Chrome Header */}
-        <header className="sticky top-0 z-30 h-[56px] px-3 sm:px-6 apple-material-chrome border-b flex items-center justify-between gap-2 sm:gap-3 shrink-0">
-          {/* Left Cluster: Mobile Mascot + Store Account Trigger + Live Badge + Spotlight Search */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+        <header className="sticky top-0 z-30 min-h-[56px] sm:h-[56px] px-3 py-2 sm:py-0 sm:px-6 apple-material-chrome border-b flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-3 shrink-0">
+          {/* Left Cluster: Mobile Mascot + Store Account Trigger + Live Badge */}
+          <div className="order-1 flex items-center gap-2 sm:gap-3 min-w-0 shrink">
             <Link
               href="/"
               onClick={() => prepareTabDirection(0)}
@@ -860,7 +860,7 @@ export function AppShell({
                     triggerHaptic("light");
                     setAccountMenuOpen((v) => !v);
                   }}
-                  className="apple-pressable apple-hit-target apple-focus-ring inline-flex items-center gap-1.5 min-h-[2.25rem] px-2 -mx-2 rounded-[0.625rem] type-headline text-ink hover:text-vermilion transition-colors max-w-[130px] sm:max-w-[180px]"
+                  className="apple-pressable apple-hit-target apple-focus-ring inline-flex items-center gap-1.5 min-h-[2.25rem] px-2 -mx-2 rounded-[0.625rem] type-headline text-ink hover:text-vermilion transition-colors max-w-[140px] sm:max-w-[180px]"
                   aria-expanded={accountMenuOpen}
                   aria-haspopup="menu"
                 >
@@ -888,12 +888,12 @@ export function AppShell({
             >
               {isLiveBackend ? "Live" : isEvaluatorAi ? "Live AI" : "Local"}
             </AppleBadge>
-
-            <GlobalSearchBar />
           </div>
 
+          <GlobalSearchBar />
+
           {/* Right Cluster: Date Switcher + Sync + Scan + Cash Drawer + Mobile History/Settings */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="order-2 sm:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto sm:ml-0">
             <div className="hidden md:flex items-center p-0.5 rounded-[0.75rem] bg-paper-subtle/90 border border-rule">
               {activeDate !== todayYmd && activeDate !== yesterdayConv?.date && (
                 <button
