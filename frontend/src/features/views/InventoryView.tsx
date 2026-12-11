@@ -488,10 +488,10 @@ export function InventoryView() {
               }
             />
 
-            {/* Mobile Card Layout (<768px) */}
-            <div className="md:hidden space-y-2.5">
+            {/* Mobile & Tablet Card Layout (<1024px) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
               {filteredProducts.length === 0 && (
-                <AppleCard variant="elevated" padding="lg" className="text-center type-subheadline text-ink-muted">
+                <AppleCard variant="elevated" padding="lg" className="md:col-span-2 text-center type-subheadline text-ink-muted">
                   No products match your search.
                 </AppleCard>
               )}
@@ -579,8 +579,8 @@ export function InventoryView() {
               })}
             </div>
 
-            {/* Desktop & Tablet Table (>=768px) */}
-            <AppleCard variant="elevated" padding="none" className="hidden md:block overflow-hidden">
+            {/* Desktop Table (>=1024px) */}
+            <AppleCard variant="elevated" padding="none" className="hidden lg:block overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -688,10 +688,10 @@ export function InventoryView() {
           </div>
         ) : tab === "movements" ? (
           <>
-            {/* Mobile Card Layout (<768px) */}
-            <div className="md:hidden space-y-2.5">
+            {/* Mobile & Tablet Card Layout (<1024px) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
               {movements.length === 0 && (
-                <AppleCard variant="elevated" padding="lg" className="text-center type-subheadline text-ink-muted">
+                <AppleCard variant="elevated" padding="lg" className="md:col-span-2 text-center type-subheadline text-ink-muted">
                   No stock movements recorded yet.
                 </AppleCard>
               )}
@@ -734,8 +734,8 @@ export function InventoryView() {
               ))}
             </div>
 
-            {/* Desktop & Tablet Table (>=768px) */}
-            <AppleCard variant="elevated" padding="none" className="hidden md:block overflow-hidden">
+            {/* Desktop Table (>=1024px) */}
+            <AppleCard variant="elevated" padding="none" className="hidden lg:block overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -811,10 +811,10 @@ export function InventoryView() {
               </AppleCard>
             </div>
 
-            {/* Mobile Card Layout (<768px) */}
-            <div className="md:hidden space-y-2.5">
+            {/* Mobile & Tablet Card Layout (<1024px) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
               {lossMovements.length === 0 && (
-                <AppleCard variant="elevated" padding="lg" className="text-center type-subheadline text-ink-muted">
+                <AppleCard variant="elevated" padding="lg" className="md:col-span-2 text-center type-subheadline text-ink-muted">
                   No damaged or expired items logged yet. Speak a damage or expiry note in Cue Console to log losses.
                 </AppleCard>
               )}
@@ -843,8 +843,8 @@ export function InventoryView() {
               ))}
             </div>
 
-            {/* Desktop & Tablet Table (>=768px) */}
-            <AppleCard variant="elevated" padding="none" className="hidden md:block overflow-hidden">
+            {/* Desktop Table (>=1024px) */}
+            <AppleCard variant="elevated" padding="none" className="hidden lg:block overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>

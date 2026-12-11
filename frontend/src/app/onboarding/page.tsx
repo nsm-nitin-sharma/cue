@@ -83,31 +83,54 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     let active = true;
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
     async function verifyOnboardingNeeded() {
       if (!supabase) {
         if (active) setCheckingStore(false);
         return;
       }
+      const client = supabase;
       try {
-        const { data } = await supabase.auth.getSession();
-        if (data.session) {
-          try {
-            await fetchWorkspaceBootstrap();
-            await refreshWorkspace();
-            router.replace("/");
-            return;
-          } catch {
-            // Signed in, no store yet -> show onboarding
-          }
+        const result = await Promise.race([
+          (async () => {
+            const { data } = await client.auth.getSession();
+            if (!data.session) return "show-onboarding" as const;
+            try {
+              await fetchWorkspaceBootstrap();
+              await refreshWorkspace();
+              return "home" as const;
+            } catch {
+              // Signed in, no store yet -> show onboarding
+              return "show-onboarding" as const;
+            }
+          })(),
+          new Promise<"timeout">((resolve) => {
+            timer = setTimeout(() => {
+              timedOut = true;
+              resolve("timeout");
+            }, 1500);
+          }),
+        ]);
+
+        if (!active) return;
+        if (result === "home" && !timedOut) {
+          router.replace("/");
+          return;
         }
       } catch {
         // Offline/local fallback
+      } finally {
+        if (timer) clearTimeout(timer);
       }
       if (active) setCheckingStore(false);
     }
+
     verifyOnboardingNeeded();
     return () => {
       active = false;
+      if (timer) clearTimeout(timer);
     };
   }, [refreshWorkspace, router]);
 

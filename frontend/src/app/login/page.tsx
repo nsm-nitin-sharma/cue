@@ -38,30 +38,56 @@ export default function LoginPage() {
 
   useEffect(() => {
     let active = true;
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
     async function checkExistingSession() {
       if (!supabase || !isSupabaseConfigured) {
         if (active) setCheckingSession(false);
         return;
       }
+      const client = supabase;
       try {
-        const { data } = await supabase.auth.getSession();
-        if (data.session) {
-          try {
-            await fetchWorkspaceBootstrap();
-            router.replace("/");
-          } catch {
-            router.replace("/onboarding");
-          }
+        const result = await Promise.race([
+          (async () => {
+            const { data } = await client.auth.getSession();
+            if (!data.session) return "no-session" as const;
+            try {
+              await fetchWorkspaceBootstrap();
+              return "home" as const;
+            } catch {
+              return "onboarding" as const;
+            }
+          })(),
+          new Promise<"timeout">((resolve) => {
+            timer = setTimeout(() => {
+              timedOut = true;
+              resolve("timeout");
+            }, 1500);
+          }),
+        ]);
+
+        if (!active) return;
+        if (result === "home" && !timedOut) {
+          router.replace("/");
+          return;
+        }
+        if (result === "onboarding" && !timedOut) {
+          router.replace("/onboarding");
           return;
         }
       } catch {
         // Not signed in
+      } finally {
+        if (timer) clearTimeout(timer);
       }
       if (active) setCheckingSession(false);
     }
+
     checkExistingSession();
     return () => {
       active = false;
+      if (timer) clearTimeout(timer);
     };
   }, [router]);
 

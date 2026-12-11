@@ -239,9 +239,9 @@ export function ExpensesView() {
           </AppleCard>
         )}
 
-        {/* Mobile Cards (<768px) */}
+        {/* Mobile & Tablet Cards (<1024px) */}
         {filteredExpenses.length > 0 && (
-          <div className="grid grid-cols-1 gap-3 md:hidden">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
             {filteredExpenses.map((ex) => (
               <AppleCard key={ex.id} variant="elevated" padding="md" className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
@@ -280,9 +280,9 @@ export function ExpensesView() {
           </div>
         )}
 
-        {/* Tablet & Desktop Table (>=768px) */}
+        {/* Desktop Table (>=1024px) */}
         {filteredExpenses.length > 0 && (
-          <AppleCard variant="elevated" padding="none" className="hidden md:block overflow-hidden">
+          <AppleCard variant="elevated" padding="none" className="hidden lg:block overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
