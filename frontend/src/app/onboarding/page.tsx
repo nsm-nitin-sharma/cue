@@ -7,7 +7,14 @@ import { Check, ArrowRight, Store, Loader2 } from "lucide-react";
 import { useCueWorkspace } from "@/store/CueWorkspaceContext";
 import { fetchWorkspaceBootstrap, onboardStoreRemote } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
+import { triggerHaptic } from "@/lib/applePhysics";
 import { CueLogo } from "@/components/ui/CueLogo";
+import {
+  AppleBadge,
+  AppleButton,
+  AppleCard,
+  AppleInput,
+} from "@/components/ui/LedgerPrimitives";
 import type { SubscriptionTierCode } from "@/types/cue";
 
 const PLANS: {
@@ -72,6 +79,7 @@ export default function OnboardingPage() {
   const [city, setCity] = useState(store.city || "");
   const [seedSampleCatalog, setSeedSampleCatalog] = useState(false);
   const [activating, setActivating] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -103,104 +111,134 @@ export default function OnboardingPage() {
     };
   }, [refreshWorkspace, router]);
 
+  const storeNameError = submitted && !storeName.trim() ? "Store name is required." : undefined;
+  const ownerNameError = submitted && !ownerName.trim() ? "Owner name is required." : undefined;
+  const cityError = submitted && !city.trim() ? "City or market is required." : undefined;
+
   const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (activating) return;
+    setSubmitted(true);
+
+    if (!storeName.trim() || !ownerName.trim() || !city.trim()) {
+      triggerHaptic("error");
+      return;
+    }
+
     setActivating(true);
     setStoreTier(selectedTier);
-    updateStoreProfile({ name: storeName, ownerName, city });
+    updateStoreProfile({
+      name: storeName.trim(),
+      ownerName: ownerName.trim(),
+      city: city.trim(),
+    });
     try {
       if (supabase) {
         const { data } = await supabase.auth.getSession();
         if (data.session) {
           await onboardStoreRemote({
-            name: storeName,
-            city,
+            name: storeName.trim(),
+            city: city.trim(),
             plan_code: selectedTier,
             seed_sample_catalog: seedSampleCatalog,
           });
           await refreshWorkspace();
         }
       }
+      triggerHaptic("success");
       router.push("/");
     } catch {
       // Smooth local continuation if DB migrations haven't been run yet
+      triggerHaptic("success");
       router.push("/");
     }
   };
 
   if (checkingStore) {
     return (
-      <div className="min-h-screen bg-paper flex items-center justify-center text-xs font-mono text-ink-muted">
-        Opening your store...
+      <div className="min-h-[100dvh] bg-paper flex flex-col items-center justify-center gap-3 px-4">
+        <CueLogo size="md" />
+        <div className="flex items-center gap-2 type-footnote text-ink-muted font-mono">
+          <Loader2 className="w-3.5 h-3.5 animate-spin text-vermilion" />
+          <span>Opening your store…</span>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-paper py-8 px-4 sm:px-8">
-      <div className="max-w-5xl mx-auto space-y-8">
-        <header className="flex items-center justify-between">
-          <Link href="/" className="flex items-center">
+    <div className="min-h-[100dvh] bg-paper atelier-canvas-bg py-6 px-4 sm:py-10 sm:px-8 pb-safe">
+      <div className="max-w-5xl mx-auto space-y-7 sm:space-y-8">
+        <header className="flex items-center justify-between gap-3">
+          <Link href="/" className="flex items-center apple-focus-ring rounded-lg">
             <CueLogo size="md" />
           </Link>
           <Link
             href="/"
-            className="text-xs font-medium text-ink-secondary hover:text-ink inline-flex items-center gap-1"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full apple-material-pill type-footnote text-ink-secondary hover:text-ink apple-pressable apple-hit-target apple-focus-ring"
           >
-            Back to Voice Desk
+            <span>Back to Voice Desk</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </header>
 
-        <div className="max-w-2xl">
-          <p className="text-[11px] font-mono uppercase tracking-wider text-vermilion">
-            Subscription & Store Onboarding
+        <div className="max-w-2xl space-y-2">
+          <p className="type-caption uppercase tracking-[0.08em] text-vermilion">
+            Subscription &amp; Store Onboarding
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight text-ink mt-1">
-            Choose your tier & launch your store
+          <h1 className="type-large-title text-ink">
+            Choose your tier &amp; launch your store
           </h1>
-          <p className="text-sm text-ink-secondary mt-2 leading-relaxed">
+          <p className="type-body text-ink-secondary">
             Start immediately on the <span className="font-medium text-ink">Free Pilot</span> tier
             with zero credit card, or preview Growth &amp; Pro capacity tiers before launching in your store.
           </p>
         </div>
 
         {/* 3 Subscription Tiers */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4" role="radiogroup" aria-label="Subscription Tier">
           {PLANS.map((plan) => {
             const active = selectedTier === plan.code;
             return (
               <button
                 key={plan.code}
                 type="button"
-                onClick={() => setSelectedTier(plan.code)}
-                className={`text-left p-6 rounded-xl border transition-all flex flex-col justify-between ${
+                role="radio"
+                aria-checked={active}
+                onClick={() => {
+                  if (selectedTier !== plan.code) {
+                    triggerHaptic("selection");
+                    setSelectedTier(plan.code);
+                  }
+                }}
+                className={`text-left p-5 sm:p-6 rounded-[1.125rem] border transition-all flex flex-col justify-between apple-pressable apple-focus-ring ${
                   active
-                    ? "bg-paper-elevated border-vermilion shadow-dock ring-2 ring-vermilion/15"
-                    : "bg-paper-elevated/90 border-rule hover:border-rule-strong"
+                    ? "bg-paper-elevated border-vermilion ring-2 ring-vermilion/20 shadow-[0_8px_28px_rgba(0,113,227,0.12)]"
+                    : "apple-material-card hover:border-rule-strong"
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-ink-muted">
+                    <span className="type-caption font-mono uppercase tracking-[0.06em] text-ink-muted">
                       {plan.tag}
                     </span>
-                    {active && (
-                      <span className="w-5 h-5 rounded-full bg-vermilion text-white flex items-center justify-center">
+                    {active ? (
+                      <span className="w-5 h-5 rounded-full bg-vermilion text-white flex items-center justify-center shrink-0">
                         <Check className="w-3 h-3" />
                       </span>
+                    ) : (
+                      <span className="w-5 h-5 rounded-full border border-rule-strong shrink-0" />
                     )}
                   </div>
-                  <h2 className="text-xl font-semibold text-ink mt-2">{plan.name}</h2>
-                  <p className="text-xs font-mono text-vermilion mt-1">{plan.priceLabel}</p>
-                  <p className="text-xs text-ink-secondary mt-3 leading-relaxed">
+                  <h2 className="type-title-2 text-ink mt-2">{plan.name}</h2>
+                  <p className="type-footnote font-mono text-vermilion mt-1">{plan.priceLabel}</p>
+                  <p className="type-subheadline text-ink-secondary mt-3">
                     {plan.description}
                   </p>
 
                   <ul className="mt-5 pt-4 border-t border-rule space-y-2">
                     {plan.features.map((feat) => (
-                      <li key={feat} className="flex items-start gap-2 text-xs text-ink-secondary">
+                      <li key={feat} className="flex items-start gap-2 type-footnote text-ink-secondary">
                         <Check className="w-3.5 h-3.5 text-sage shrink-0 mt-0.5" />
                         <span>{feat}</span>
                       </li>
@@ -213,101 +251,94 @@ export default function OnboardingPage() {
         </div>
 
         {/* Store Profile Form */}
-        <form
-          onSubmit={handleActivate}
-          className="bg-paper-elevated border border-rule-strong rounded-xl p-6 sm:p-7 shadow-slip"
-        >
-          <div className="flex items-center gap-2.5 mb-5">
-            <div className="w-8 h-8 rounded-xl bg-paper-subtle border border-rule flex items-center justify-center text-ink">
-              <Store className="w-4 h-4" />
+        <AppleCard variant="elevated" padding="lg" className="rounded-[1.25rem]">
+          <form onSubmit={handleActivate} noValidate>
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-9 h-9 rounded-[0.75rem] bg-paper-subtle border border-rule flex items-center justify-center text-ink shrink-0">
+                <Store className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="type-title-3 text-ink">Store Details</h3>
+                <p className="type-footnote text-ink-muted">
+                  Used to isolate your business ledger, timezone (IST), and product catalog.
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-sm font-semibold text-ink">Store Details</h3>
-              <p className="text-xs text-ink-muted">
-                Used to isolate your business ledger, timezone (IST), and product catalog.
-              </p>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-ink-secondary mb-1">
-                Store / Dukaan Name
-              </label>
-              <input
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <AppleInput
+                label="Store / Dukaan Name"
                 type="text"
                 required
                 placeholder="e.g. Gupta Kirana Store"
                 value={storeName}
                 onChange={(e) => setStoreName(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-paper border border-rule focus:outline-none focus:border-ink"
+                error={storeNameError}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-ink-secondary mb-1">
-                Owner Name
-              </label>
-              <input
+              <AppleInput
+                label="Owner Name"
                 type="text"
                 required
                 placeholder="e.g. Nitin Sharma"
                 value={ownerName}
                 onChange={(e) => setOwnerName(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-paper border border-rule focus:outline-none focus:border-ink"
+                error={ownerNameError}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-ink-secondary mb-1">
-                City / Market
-              </label>
-              <input
+              <AppleInput
+                label="City / Market"
                 type="text"
                 required
                 placeholder="e.g. Delhi"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-paper border border-rule focus:outline-none focus:border-ink"
+                error={cityError}
               />
             </div>
-          </div>
 
-          <label className="mt-4 flex items-center gap-2.5 text-xs text-ink-secondary cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={seedSampleCatalog}
-              onChange={(e) => setSeedSampleCatalog(e.target.checked)}
-              className="rounded border-rule text-vermilion focus:ring-vermilion"
-            />
-            <span>
-              Load sample kirana catalog (Pepsi, Maggi, Tata Salt) for testing — leave unchecked for an empty store
-            </span>
-          </label>
+            <label className="mt-4 flex items-center gap-2.5 type-subheadline text-ink-secondary cursor-pointer select-none apple-hit-target">
+              <input
+                type="checkbox"
+                checked={seedSampleCatalog}
+                onChange={(e) => {
+                  triggerHaptic("selection");
+                  setSeedSampleCatalog(e.target.checked);
+                }}
+                className="w-4 h-4 rounded border-rule-strong text-vermilion focus:ring-vermilion"
+              />
+              <span>
+                Load sample kirana catalog (Pepsi, Maggi, Tata Salt) for testing — leave unchecked for an empty store
+              </span>
+            </label>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-ink-muted">
-              Selected tier:{" "}
-              <span className="font-mono font-semibold text-ink uppercase">{selectedTier}</span> ·
-              Ready for immediate store testing
-            </p>
-            <button
-              type="submit"
-              disabled={activating}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium bg-ink hover:bg-vermilion text-white disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
-            >
-              {activating ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Activating Store...
-                </>
-              ) : (
-                <>
-                  Activate &amp; Open Voice Desk
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </div>
-        </form>
+            <div className="mt-6 pt-5 border-t border-rule flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 type-footnote text-ink-muted">
+                <span>Selected tier:</span>
+                <AppleBadge tone="vermilion" dot size="sm" className="font-mono uppercase">
+                  {selectedTier}
+                </AppleBadge>
+                <span className="hidden sm:inline">· Ready for immediate store testing</span>
+              </div>
+              <AppleButton
+                type="submit"
+                variant="primary"
+                size="lg"
+                disabled={activating}
+              >
+                {activating ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Activating Store…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Activate &amp; Open Voice Desk</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </AppleButton>
+            </div>
+          </form>
+        </AppleCard>
       </div>
     </div>
   );
