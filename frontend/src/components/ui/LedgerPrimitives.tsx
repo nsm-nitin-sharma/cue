@@ -534,8 +534,9 @@ export function AppleSheetModal({
         progressRef.current = val;
         renderTransform();
       },
-      onComplete: (val) => {
-        if (val <= 0.005 && closingRef.current) {
+      onComplete: () => {
+        if (closingRef.current) {
+          progressRef.current = 0;
           dragOffsetRef.current = 0;
           setMounted(false);
         }
@@ -552,6 +553,9 @@ export function AppleSheetModal({
     };
   }, []);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   // Dismiss via Escape
   useEffect(() => {
     if (!open) return;
@@ -559,12 +563,12 @@ export function AppleSheetModal({
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [open, onClose]);
+  }, [open]);
 
   const { bind: gestureBind, spring: dragSpring } = useAppleSheetGesture({
     enabled: open && variant !== "dialog",

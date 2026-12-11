@@ -71,8 +71,9 @@ export function GlobalSearchBar() {
           progressRef.current = val;
           renderPopoverTransform();
         },
-        onComplete: (val) => {
-          if (val <= 0.005 && closingRef.current) {
+        onComplete: () => {
+          if (closingRef.current) {
+            progressRef.current = 0;
             setMounted(false);
           }
         },
@@ -225,6 +226,19 @@ export function GlobalSearchBar() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!showPopover) return;
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        inputRef.current?.blur();
+      }
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [showPopover]);
 
   const handleSelectHit = (hit: SearchHit) => {
     triggerHaptic("selection");
