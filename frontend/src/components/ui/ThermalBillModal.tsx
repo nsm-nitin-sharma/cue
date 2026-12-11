@@ -133,7 +133,7 @@ export function ThermalBillModal({
           href={waUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[2.375rem] px-3 py-2 rounded-[0.75rem] bg-sage text-white text-[0.8125rem] font-medium hover:opacity-92 apple-pressable apple-focus-ring"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[2.375rem] px-3 py-2 rounded-[0.75rem] bg-sage text-white text-[0.8125rem] font-medium hover:opacity-90 apple-pressable apple-focus-ring"
         >
           <MessageCircle className="w-3.5 h-3.5" />
           WhatsApp Bill

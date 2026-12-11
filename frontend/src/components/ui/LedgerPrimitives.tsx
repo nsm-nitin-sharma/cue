@@ -110,7 +110,7 @@ export interface AppleButtonProps extends React.ButtonHTMLAttributes<HTMLButtonE
 
 const BUTTON_VARIANTS: Record<NonNullable<AppleButtonProps["variant"]>, string> = {
   primary:
-    "bg-ink text-paper-elevated hover:bg-ink/92 border border-transparent shadow-sm",
+    "bg-ink text-paper-elevated hover:bg-ink/90 border border-transparent shadow-sm",
   secondary:
     "apple-material-pill text-ink hover:bg-paper-elevated",
   ghost:
@@ -488,6 +488,7 @@ export function AppleSheetModal({
   const dragOffsetRef = useRef(0);
   const originOffsetRef = useRef({ dx: 0, dy: 24, origin: "50% 50%" });
   const closingRef = useRef(false);
+  const swipeDismissingRef = useRef(false);
 
   const renderTransform = useCallback(() => {
     const panel = panelRef.current;
@@ -500,6 +501,10 @@ export function AppleSheetModal({
       if (reduced) {
         panel.style.transform = "none";
         panel.style.opacity = String(Math.max(0, Math.min(1, p)));
+      } else if (swipeDismissingRef.current) {
+        const dragRatio = Math.max(0, Math.min(1, dragY / 380));
+        panel.style.transform = `translate3d(0px, ${dragY.toFixed(2)}px, 0)`;
+        panel.style.opacity = String(Math.max(0, 1 - dragRatio * 0.85));
       } else {
         const inv = 1 - p;
         const { dx, dy, origin } = originOffsetRef.current;
@@ -513,7 +518,7 @@ export function AppleSheetModal({
     }
 
     if (scrim) {
-      const dragFade = dragY > 0 ? Math.max(0, 1 - dragY / 360) : 1;
+      const dragFade = dragY > 0 ? Math.max(0, 1 - dragY / 380) : 1;
       scrim.style.opacity = String(Math.max(0, Math.min(1, p * dragFade)));
     }
   }, []);
@@ -557,61 +562,13 @@ export function AppleSheetModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  useEffect(() => {
-    if (open) {
-      closingRef.current = false;
-      setMounted(true);
-    } else if (mounted) {
-      closingRef.current = true;
-      if (prefersReducedMotion()) {
-        progressRef.current = 0;
-        dragOffsetRef.current = 0;
-        renderTransform();
-        setMounted(false);
-        return;
-      }
-      springRef.current?.setTarget(0, {
-        ...APPLE_SPRINGS.default,
-        restDelta: 0.003,
-        restSpeed: 0.02,
-      });
-    }
-  }, [mounted, open, renderTransform]);
-
-  useLayoutEffect(() => {
-    if (!mounted || !open) return;
-    const panel = panelRef.current;
-    const anchored = computeAnchoredOrigin(anchorEl ?? anchorRect, panel);
-    originOffsetRef.current = {
-      dx: anchored.deltaX,
-      dy: anchorEl || anchorRect ? anchored.deltaY : 28,
-      origin: anchorEl || anchorRect ? anchored.transformOrigin : "50% 60%",
-    };
-    dragOffsetRef.current = 0;
-    renderTransform();
-
-    if (prefersReducedMotion()) {
-      progressRef.current = 1;
-      springRef.current?.jump(1, 0);
-      renderTransform();
-      return;
-    }
-
-    // Interrupt seamlessly from live presentation progress
-    springRef.current?.setTarget(1, {
-      ...APPLE_SPRINGS.default,
-      restDelta: 0.002,
-      restSpeed: 0.01,
-    });
-  }, [anchorEl, anchorRect, mounted, open, renderTransform]);
-
   const { bind: gestureBind, spring: dragSpring } = useAppleSheetGesture({
     enabled: open && variant !== "dialog",
     axis: "y",
     threshold: 10,
     minOffset: 0,
     maxOffset: 380,
-    snapPoints: [0, 260],
+    snapPoints: [0, 220],
     rubberbandDimension: 220,
     shouldStart: (e) => {
       const target = e.target as HTMLElement | null;
@@ -624,16 +581,103 @@ export function AppleSheetModal({
       }
       return true;
     },
-    onOffsetChange: (offset) => {
+    onOffsetChange: (offset, _vel, isDragging) => {
+      if (isDragging) {
+        swipeDismissingRef.current = false;
+      }
+      if (closingRef.current && swipeDismissingRef.current && offset >= 360) {
+        dragSpring.stop();
+        swipeDismissingRef.current = false;
+        dragOffsetRef.current = 0;
+        progressRef.current = 0;
+        springRef.current?.jump(0, 0);
+        setMounted(false);
+        return;
+      }
       dragOffsetRef.current = offset;
       renderTransform();
     },
     onDismiss: () => {
+      swipeDismissingRef.current = true;
       triggerHaptic("light");
-      dragSpring.jump(0, 0);
       onClose();
     },
+    onDismissComplete: () => {
+      if (closingRef.current && swipeDismissingRef.current) {
+        swipeDismissingRef.current = false;
+        dragOffsetRef.current = 0;
+        progressRef.current = 0;
+        springRef.current?.jump(0, 0);
+        setMounted(false);
+      }
+    },
   });
+
+  useEffect(() => {
+    if (open) {
+      closingRef.current = false;
+      swipeDismissingRef.current = false;
+      setMounted(true);
+    } else if (mounted) {
+      closingRef.current = true;
+      if (prefersReducedMotion()) {
+        swipeDismissingRef.current = false;
+        progressRef.current = 0;
+        dragOffsetRef.current = 0;
+        renderTransform();
+        setMounted(false);
+        return;
+      }
+      if (swipeDismissingRef.current) {
+        // Swipe spring is already animating continuously off-screen with release velocity
+        if (!dragSpring.isRunning && dragOffsetRef.current >= 379) {
+          swipeDismissingRef.current = false;
+          dragOffsetRef.current = 0;
+          progressRef.current = 0;
+          springRef.current?.jump(0, 0);
+          setMounted(false);
+        }
+        return;
+      }
+      springRef.current?.setTarget(0, {
+        ...APPLE_SPRINGS.default,
+        restDelta: 0.003,
+        restSpeed: 0.02,
+      });
+    }
+  }, [dragSpring, mounted, open, renderTransform]);
+
+  useLayoutEffect(() => {
+    if (!mounted || !open) return;
+    const panel = panelRef.current;
+    const anchored = computeAnchoredOrigin(anchorEl ?? anchorRect, panel);
+    originOffsetRef.current = {
+      dx: anchored.deltaX,
+      dy: anchorEl || anchorRect ? anchored.deltaY : 28,
+      origin: anchorEl || anchorRect ? anchored.transformOrigin : "50% 60%",
+    };
+
+    if (prefersReducedMotion()) {
+      dragOffsetRef.current = 0;
+      dragSpring.jump(0, 0);
+      progressRef.current = 1;
+      springRef.current?.jump(1, 0);
+      renderTransform();
+      return;
+    }
+
+    if (dragOffsetRef.current !== 0 || dragSpring.isRunning) {
+      dragSpring.setTarget(0, APPLE_SPRINGS.sheet);
+    }
+    renderTransform();
+
+    // Interrupt seamlessly from live presentation progress
+    springRef.current?.setTarget(1, {
+      ...APPLE_SPRINGS.default,
+      restDelta: 0.002,
+      restSpeed: 0.01,
+    });
+  }, [anchorEl, anchorRect, dragSpring, mounted, open, renderTransform]);
 
   if (!mounted) return null;
 

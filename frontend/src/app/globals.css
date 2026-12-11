@@ -765,7 +765,8 @@ html[data-ui-theme="console"] .receipt-slip::before {
 @media (prefers-contrast: more) {
   :root,
   html[data-ui-theme="atelier"],
-  html[data-ui-theme="console"] {
+  html[data-ui-theme="console"],
+  html[data-ui-theme="classic"] {
     --c-rule: 148 156 170;
     --c-rule-strong: 71 84 103;
     --c-ink-muted: 64 72 86;
@@ -774,7 +775,10 @@ html[data-ui-theme="console"] .receipt-slip::before {
   }
 
   @media (prefers-color-scheme: dark) {
-    html:not([data-color-scheme="light"]) {
+    html:not([data-color-scheme="light"]),
+    html[data-ui-theme="atelier"]:not([data-color-scheme="light"]),
+    html[data-ui-theme="console"]:not([data-color-scheme="light"]),
+    html[data-ui-theme="classic"]:not([data-color-scheme="light"]) {
       --c-rule: 130 140 158;
       --c-rule-strong: 200 208 220;
       --c-ink-muted: 210 218 230;

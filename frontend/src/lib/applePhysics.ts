@@ -425,7 +425,7 @@ export function createSpringStepper(options: SpringStepperOptions = {}): SpringS
       ) {
         springParams = resolveSpringParams(opts);
       }
-      if (opts?.onComplete) {
+      if (opts && "onComplete" in opts) {
         onComplete = opts.onComplete;
       }
       target = nextTarget;
@@ -690,6 +690,8 @@ export interface UseAppleSheetGestureOptions {
   onOffsetChange: (offset: number, velocity: number, isDragging: boolean) => void;
   /** Called when release projects to dismiss target (typically snapPoints[1] > 0) */
   onDismiss?: (releaseVelocity: number) => void;
+  /** Called once the continuous swipe-dismiss spring finishes moving off-screen */
+  onDismissComplete?: () => void;
   /** Optional predicate to ignore drags originating from interactive children or scrolled content */
   shouldStart?: (e: React.PointerEvent<HTMLElement>) => boolean;
 }
@@ -847,6 +849,14 @@ export function useAppleSheetGesture(options: UseAppleSheetGestureOptions) {
       const chosenTarget = nearestSnapPoint(projected, snaps);
 
       if (chosenTarget > 0 && optionsRef.current.onDismiss) {
+        const dismissEndpoint = Math.max(chosenTarget, maxOffset);
+        springRef.current?.setTarget(dismissEndpoint, {
+          ...APPLE_SPRINGS.sheet,
+          velocity: releaseVel,
+          onComplete: () => {
+            optionsRef.current.onDismissComplete?.();
+          },
+        });
         optionsRef.current.onDismiss(releaseVel);
         return;
       }
@@ -854,6 +864,7 @@ export function useAppleSheetGesture(options: UseAppleSheetGestureOptions) {
       springRef.current?.setTarget(chosenTarget, {
         ...APPLE_SPRINGS.sheet,
         velocity: releaseVel,
+        onComplete: undefined,
       });
     },
     [axis, decelerationRate, maxOffset]
