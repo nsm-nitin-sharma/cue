@@ -170,6 +170,13 @@ export function GlobalSearchBar() {
         restDelta: 0.003,
         restSpeed: 0.02,
       });
+      const safetyTimer = window.setTimeout(() => {
+        if (closingRef.current) {
+          progressRef.current = 0;
+          setMounted(false);
+        }
+      }, 260);
+      return () => window.clearTimeout(safetyTimer);
     }
   }, [getSpring, mounted, renderPopoverTransform, showPopover]);
 
@@ -228,17 +235,18 @@ export function GlobalSearchBar() {
   }, [pathname]);
 
   useEffect(() => {
-    if (!showPopover) return;
+    if (!open && !mounted) return;
     const onEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         setOpen(false);
         inputRef.current?.blur();
       }
     };
-    window.addEventListener("keydown", onEscape);
-    return () => window.removeEventListener("keydown", onEscape);
-  }, [showPopover]);
+    window.addEventListener("keydown", onEscape, true);
+    return () => window.removeEventListener("keydown", onEscape, true);
+  }, [open, mounted]);
 
   const handleSelectHit = (hit: SearchHit) => {
     triggerHaptic("selection");
@@ -260,6 +268,8 @@ export function GlobalSearchBar() {
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
       setOpen(false);
       inputRef.current?.blur();
       return;
