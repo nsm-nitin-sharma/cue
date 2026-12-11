@@ -234,19 +234,31 @@ export function GlobalSearchBar() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [pathname]);
 
+  const dismissSpotlight = useCallback(() => {
+    closingRef.current = true;
+    progressRef.current = 0;
+    springRef.current?.stop();
+    setOpen(false);
+    setMounted(false);
+    inputRef.current?.blur();
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && containerRef.current?.contains(active)) {
+      active.blur();
+    }
+  }, []);
+
   useEffect(() => {
     if (!open && !mounted) return;
     const onEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" || e.key === "Esc" || e.code === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        setOpen(false);
-        inputRef.current?.blur();
+        dismissSpotlight();
       }
     };
     window.addEventListener("keydown", onEscape, true);
     return () => window.removeEventListener("keydown", onEscape, true);
-  }, [open, mounted]);
+  }, [dismissSpotlight, open, mounted]);
 
   const handleSelectHit = (hit: SearchHit) => {
     triggerHaptic("selection");
@@ -267,11 +279,10 @@ export function GlobalSearchBar() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Escape") {
+    if (e.key === "Escape" || e.key === "Esc" || e.code === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      setOpen(false);
-      inputRef.current?.blur();
+      dismissSpotlight();
       return;
     }
     if (!results.flat.length) return;
