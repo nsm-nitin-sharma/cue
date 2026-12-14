@@ -17,6 +17,16 @@ import {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function isOnboardingRequiredError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message.toLowerCase() : "";
+  return (
+    msg.includes("no active store") ||
+    msg.includes("no store") ||
+    msg.includes("404") ||
+    msg.includes("onboard")
+  );
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [checkingSession, setCheckingSession] = useState(true);
@@ -52,15 +62,15 @@ export default function LoginPage() {
             try {
               await fetchWorkspaceBootstrap();
               return "home" as const;
-            } catch {
-              return "onboarding" as const;
+            } catch (err) {
+              return isOnboardingRequiredError(err) ? ("onboarding" as const) : ("no-session" as const);
             }
           })(),
           new Promise<"timeout">((resolve) => {
             timer = setTimeout(() => {
               timedOut = true;
               resolve("timeout");
-            }, 1500);
+            }, 10000);
           }),
         ]);
 
@@ -82,9 +92,24 @@ export default function LoginPage() {
     }
 
     checkExistingSession();
+    const client = supabase;
+    const authSub = client?.auth.onAuthStateChange((event, session) => {
+      if (!active || event !== "SIGNED_IN" || !session) return;
+      void (async () => {
+        try {
+          await fetchWorkspaceBootstrap();
+          if (active) router.replace("/");
+        } catch (err) {
+          if (active && isOnboardingRequiredError(err)) {
+            router.replace("/onboarding");
+          }
+        }
+      })();
+    });
     return () => {
       active = false;
       if (timer) clearTimeout(timer);
+      authSub?.data.subscription.unsubscribe();
     };
   }, [router]);
 
@@ -104,6 +129,22 @@ export default function LoginPage() {
     }
     setLoading(true);
     setMessage(null);
+    const routeAfterAuth = async () => {
+      try {
+        await fetchWorkspaceBootstrap();
+        router.replace("/");
+      } catch (err) {
+        if (isOnboardingRequiredError(err)) {
+          router.replace("/onboarding");
+          return;
+        }
+        throw new Error(
+          err instanceof Error && err.message !== "Failed to fetch"
+            ? `Signed in, but Cue server returned: ${err.message}`
+            : "Signed in, but could not reach the Cue server. If the backend is waking up, please wait a few seconds and try again."
+        );
+      }
+    };
     try {
       if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
@@ -119,12 +160,7 @@ export default function LoginPage() {
         }
         if (data.session) {
           triggerHaptic("success");
-          try {
-            await fetchWorkspaceBootstrap();
-            router.replace("/");
-          } catch {
-            router.replace("/onboarding");
-          }
+          await routeAfterAuth();
           return;
         }
         triggerHaptic("success");
@@ -136,12 +172,7 @@ export default function LoginPage() {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
         triggerHaptic("success");
-        try {
-          await fetchWorkspaceBootstrap();
-          router.replace("/");
-        } catch {
-          router.replace("/onboarding");
-        }
+        await routeAfterAuth();
       }
     } catch (err) {
       triggerHaptic("error");
@@ -163,7 +194,7 @@ export default function LoginPage() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/onboarding`,
+          redirectTo: `${window.location.origin}/login`,
         },
       });
       if (error) throw error;

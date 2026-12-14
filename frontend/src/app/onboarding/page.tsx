@@ -98,7 +98,6 @@ export default function OnboardingPage() {
             if (!data.session) return "show-onboarding" as const;
             try {
               await fetchWorkspaceBootstrap();
-              await refreshWorkspace();
               return "home" as const;
             } catch {
               // Signed in, no store yet -> show onboarding
@@ -109,7 +108,7 @@ export default function OnboardingPage() {
             timer = setTimeout(() => {
               timedOut = true;
               resolve("timeout");
-            }, 1500);
+            }, 10000);
           }),
         ]);
 
